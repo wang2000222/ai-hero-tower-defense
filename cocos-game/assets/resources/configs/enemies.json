@@ -1,0 +1,133 @@
+{
+  "enemies": {
+    "goblin-grunt": {
+      "id": "goblin-grunt",
+      "name": "哥布林杂兵",
+      "roleDesc": "基础敌潮单位，成群冲锋",
+      "damageType": "physical",
+      "maxHp": 130,
+      "moveSpeed": 86,
+      "attack": 16,
+      "attackInterval": 1.1,
+      "attackRange": 52,
+      "armor": 0,
+      "magicResist": 0.05,
+      "rewardGold": 12,
+      "xpReward": 18,
+      "baseDamage": 1,
+      "isBoss": false,
+      "renderScale": 0.25,
+      "sprites": {
+        "idle": "enemies/goblin-grunt/idle",
+        "move": "enemies/goblin-grunt/move",
+        "attack": "enemies/goblin-grunt/attack",
+        "hit": "enemies/goblin-grunt/hit",
+        "down": "enemies/goblin-grunt/down"
+      }
+    },
+    "swift-spider": {
+      "id": "swift-spider",
+      "name": "疾行蜘蛛",
+      "roleDesc": "高速快怪，容易从侧路漏防",
+      "damageType": "physical",
+      "maxHp": 85,
+      "moveSpeed": 158,
+      "attack": 14,
+      "attackInterval": 0.85,
+      "attackRange": 48,
+      "armor": 0,
+      "magicResist": 0.08,
+      "rewardGold": 14,
+      "xpReward": 20,
+      "baseDamage": 1,
+      "isBoss": false,
+      "renderScale": 0.23,
+      "sprites": {
+        "idle": "enemies/swift-spider/idle",
+        "move": "enemies/swift-spider/move",
+        "attack": "enemies/swift-spider/attack",
+        "hit": "enemies/swift-spider/hit",
+        "down": "enemies/swift-spider/down"
+      }
+    },
+    "shield-goblin": {
+      "id": "shield-goblin",
+      "name": "持盾哥布林",
+      "roleDesc": "重甲单位（45%物理减伤，法术克制）",
+      "damageType": "physical",
+      "maxHp": 340,
+      "moveSpeed": 62,
+      "attack": 26,
+      "attackInterval": 1.4,
+      "attackRange": 56,
+      "armor": 0.45,
+      "magicResist": 0.12,
+      "rewardGold": 24,
+      "xpReward": 38,
+      "baseDamage": 2,
+      "isBoss": false,
+      "renderScale": 0.28,
+      "sprites": {
+        "idle": "enemies/shield-goblin/idle",
+        "move": "enemies/shield-goblin/move",
+        "attack": "enemies/shield-goblin/attack",
+        "hit": "enemies/shield-goblin/hit",
+        "down": "enemies/shield-goblin/down"
+      }
+    },
+    "goblin-shaman": {
+      "id": "goblin-shaman",
+      "name": "哥布林萨满",
+      "roleDesc": "精英法术支援，定期为周围敌军施加加速光环",
+      "damageType": "magic",
+      "maxHp": 240,
+      "moveSpeed": 78,
+      "attack": 22,
+      "attackInterval": 1.3,
+      "attackRange": 120,
+      "armor": 0.1,
+      "magicResist": 0.3,
+      "rewardGold": 30,
+      "xpReward": 45,
+      "baseDamage": 2,
+      "isBoss": false,
+      "renderScale": 0.28,
+      "hasteCooldown": 6.0,
+      "hasteRadius": 170,
+      "hasteBonus": 0.35,
+      "hasteDuration": 3.5,
+      "sprites": {
+        "idle": "enemies/goblin-shaman/idle",
+        "move": "enemies/goblin-shaman/move",
+        "attack": "enemies/goblin-shaman/attack",
+        "hit": "enemies/goblin-shaman/hit",
+        "down": "enemies/goblin-shaman/down"
+      }
+    },
+    "goblin-giant": {
+      "id": "goblin-giant",
+      "name": "哥布林巨人",
+      "roleDesc": "首版 Boss，超高血量与重击（免疫心灵控制与拆解）",
+      "damageType": "physical",
+      "maxHp": 2200,
+      "moveSpeed": 45,
+      "attack": 68,
+      "attackInterval": 1.8,
+      "attackRange": 72,
+      "armor": 0.3,
+      "magicResist": 0.25,
+      "rewardGold": 120,
+      "xpReward": 220,
+      "baseDamage": 5,
+      "isBoss": true,
+      "renderScale": 0.38,
+      "sprites": {
+        "idle": "enemies/goblin-giant/idle",
+        "move": "enemies/goblin-giant/move",
+        "attack": "enemies/goblin-giant/attack",
+        "hit": "enemies/goblin-giant/hit",
+        "down": "enemies/goblin-giant/down"
+      }
+    }
+  }
+}

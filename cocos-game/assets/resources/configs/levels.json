@@ -1,0 +1,182 @@
+{
+  "levels": [
+    {
+      "id": "twin-fork-bridges",
+      "name": "双岔古桥",
+      "subtitle": "第2关 · 核心原型关（大统领跨路支援）",
+      "focusTip": "左路先出持盾哥布林，右路随后涌出疾行蜘蛛，点击空地指挥大统领横穿救场！",
+      "mapId": "twin-fork-bridges",
+      "startGold": 260,
+      "baseMaxHp": 20,
+      "waves": [
+        {
+          "wave": 1,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-grunt", "count": 10, "interval": 0.8 }
+          ]
+        },
+        {
+          "wave": 2,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "shield-goblin", "count": 4, "interval": 1.4 },
+            { "at": 5, "lane": "right", "enemy": "swift-spider", "count": 9, "interval": 0.55 }
+          ]
+        },
+        {
+          "wave": 3,
+          "groups": [
+            { "at": 0, "lane": "right", "enemy": "goblin-shaman", "count": 2, "interval": 2.5 },
+            { "at": 3, "lane": "right", "enemy": "goblin-grunt", "count": 12, "interval": 0.65 }
+          ]
+        },
+        {
+          "wave": 4,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "shield-goblin", "count": 6, "interval": 0.95 },
+            { "at": 5, "lane": "right", "enemy": "swift-spider", "count": 12, "interval": 0.45 }
+          ]
+        },
+        {
+          "wave": 5,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-giant", "count": 1, "interval": 1.0 },
+            { "at": 3, "lane": "left", "enemy": "goblin-shaman", "count": 2, "interval": 2.5 },
+            { "at": 6, "lane": "right", "enemy": "swift-spider", "count": 10, "interval": 0.45 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mountain-outpost",
+      "name": "山口哨站",
+      "subtitle": "第1关 · 兵营驻守教学",
+      "focusTip": "建一座英雄兵营召唤驻守英雄，并操纵大统领拦住漏网的疾行蜘蛛。",
+      "mapId": "twin-fork-bridges",
+      "startGold": 240,
+      "baseMaxHp": 20,
+      "waves": [
+        {
+          "wave": 1,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-grunt", "count": 8, "interval": 0.9 }
+          ]
+        },
+        {
+          "wave": 2,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-grunt", "count": 8, "interval": 0.8 },
+            { "at": 6, "lane": "right", "enemy": "swift-spider", "count": 4, "interval": 1.0 }
+          ]
+        },
+        {
+          "wave": 3,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "shield-goblin", "count": 3, "interval": 1.5 },
+            { "at": 4, "lane": "right", "enemy": "swift-spider", "count": 7, "interval": 0.65 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "salt-mist-road",
+      "name": "盐雾仓道",
+      "subtitle": "第3关 · 光绫塔连线蓄火",
+      "focusTip": "在中央或汇流口建造2座以上光绫塔，形成单向供能连线击穿重甲持盾哥布林！",
+      "mapId": "twin-fork-bridges",
+      "startGold": 300,
+      "baseMaxHp": 20,
+      "waves": [
+        {
+          "wave": 1,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "shield-goblin", "count": 4, "interval": 1.2 }
+          ]
+        },
+        {
+          "wave": 2,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "shield-goblin", "count": 5, "interval": 1.0 },
+            { "at": 3, "lane": "right", "enemy": "shield-goblin", "count": 5, "interval": 1.0 }
+          ]
+        },
+        {
+          "wave": 3,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-shaman", "count": 2, "interval": 2.2 },
+            { "at": 2, "lane": "left", "enemy": "shield-goblin", "count": 7, "interval": 0.85 },
+            { "at": 5, "lane": "right", "enemy": "goblin-grunt", "count": 10, "interval": 0.6 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "echo-canyon",
+      "name": "回声峡谷",
+      "subtitle": "第4关 · 随机元素矩阵适配",
+      "focusTip": "建造元素矩阵查看本局锁定的元素，围绕火/冰/电/毒/暗特性搭配防线。",
+      "mapId": "twin-fork-bridges",
+      "startGold": 320,
+      "baseMaxHp": 20,
+      "waves": [
+        {
+          "wave": 1,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-grunt", "count": 14, "interval": 0.55 },
+            { "at": 5, "lane": "right", "enemy": "swift-spider", "count": 8, "interval": 0.55 }
+          ]
+        },
+        {
+          "wave": 2,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-shaman", "count": 2, "interval": 2.0 },
+            { "at": 1, "lane": "left", "enemy": "goblin-grunt", "count": 16, "interval": 0.5 },
+            { "at": 6, "lane": "right", "enemy": "swift-spider", "count": 12, "interval": 0.42 }
+          ]
+        },
+        {
+          "wave": 3,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "shield-goblin", "count": 6, "interval": 0.9 },
+            { "at": 2, "lane": "right", "enemy": "goblin-shaman", "count": 2, "interval": 2.0 },
+            { "at": 5, "lane": "right", "enemy": "swift-spider", "count": 14, "interval": 0.4 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "furnace-pass",
+      "name": "炉心关隘",
+      "subtitle": "第5关 · 超级武器决战 Boss",
+      "focusTip": "哥布林巨人压境时另一侧同时涌出蜘蛛，把握超级武器时机一举扭转战局！",
+      "mapId": "twin-fork-bridges",
+      "startGold": 380,
+      "baseMaxHp": 20,
+      "waves": [
+        {
+          "wave": 1,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "shield-goblin", "count": 5, "interval": 1.0 },
+            { "at": 4, "lane": "right", "enemy": "swift-spider", "count": 10, "interval": 0.5 }
+          ]
+        },
+        {
+          "wave": 2,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-shaman", "count": 2, "interval": 2.0 },
+            { "at": 2, "lane": "left", "enemy": "goblin-grunt", "count": 14, "interval": 0.5 },
+            { "at": 5, "lane": "right", "enemy": "shield-goblin", "count": 6, "interval": 0.9 }
+          ]
+        },
+        {
+          "wave": 3,
+          "groups": [
+            { "at": 0, "lane": "left", "enemy": "goblin-giant", "count": 1, "interval": 1.0 },
+            { "at": 3, "lane": "left", "enemy": "goblin-shaman", "count": 2, "interval": 2.5 },
+            { "at": 4, "lane": "right", "enemy": "swift-spider", "count": 14, "interval": 0.42 },
+            { "at": 10, "lane": "right", "enemy": "goblin-giant", "count": 1, "interval": 1.0 }
+          ]
+        }
+      ]
+    }
+  ]
+}

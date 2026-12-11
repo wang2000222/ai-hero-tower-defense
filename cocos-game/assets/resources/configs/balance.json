@@ -1,0 +1,97 @@
+{
+  "wave": {
+    "firstWaveDelay": 5.0,
+    "waveGapSeconds": 11.0,
+    "warningLeadSeconds": 4.8
+  },
+  "economy": {
+    "sellRefundRatio": 0.7,
+    "towerLevelDamageBonus": 0.35,
+    "superweaponLevelBonus": 0.2
+  },
+  "combat": {
+    "maxEffectiveArmor": 0.85,
+    "maxEffectiveMagicResist": 0.85,
+    "darkMarkDamageMultiplier": 1.4,
+    "commanderMarkDamageMultiplier": 1.35,
+    "minEnemySpeedMultiplier": 0.2,
+    "maxEnemySpeedMultiplier": 1.8,
+    "critDamageTextThreshold": 65
+  },
+  "heroProgression": {
+    "maxLevel": 10,
+    "baseXpToNext": 100,
+    "xpGrowthFactor": 1.35,
+    "killXpShareRadius": 360,
+    "commanderGlobalXpShare": 0.4,
+    "commanderRespawnSeconds": 8.0,
+    "garrisonRespawnSeconds": 8.0,
+    "garrisonEmpoweredMultiplier": 1.45
+  },
+  "prism": {
+    "attackRange": 310,
+    "linkRange": 380,
+    "baseDamage": 72,
+    "attackInterval": 1.25,
+    "feederBonus": 0.65,
+    "maxFeeders": 4
+  },
+  "elements": {
+    "fire": {
+      "radius": 95,
+      "burnDuration": 3.5,
+      "burnDps": 22
+    },
+    "ice": {
+      "radius": 105,
+      "slowRatio": 0.7,
+      "slowDuration": 3.0,
+      "frostDotDuration": 2.5,
+      "frostDotDps": 14
+    },
+    "electric": {
+      "maxJumps": 4,
+      "jumpRange": 180,
+      "damageDecay": 0.82,
+      "minJumpDamage": 10
+    },
+    "poison": {
+      "radius": 85,
+      "percentMaxHpPerSecPerStack": 0.005
+    },
+    "dark": {
+      "radius": 95,
+      "markDuration": 5.0
+    }
+  },
+  "superweapons": {
+    "nuke": {
+      "initialDamage": 260,
+      "radiationDps": 28,
+      "radiationDuration": 8.0,
+      "radiationTickInterval": 0.5
+    },
+    "mind_control": {
+      "count": 3,
+      "bonusCountAtLv3": 1,
+      "statMultiplier": 1.5,
+      "duration": 25,
+      "speedCap": 185,
+      "armorCap": 0.75,
+      "minAttackInterval": 0.45,
+      "emptyRetryCooldown": 3
+    },
+    "disassemble": {
+      "count": 4,
+      "bonusCountAtLv3": 1,
+      "duration": 30,
+      "armorCap": 0.7,
+      "giantAttackRange": 84,
+      "giantMoveSpeed": 96,
+      "giantAttackInterval": 1.05,
+      "giantMinAttack": 40,
+      "giantRenderScale": 0.42,
+      "emptyRetryCooldown": 3
+    }
+  }
+}

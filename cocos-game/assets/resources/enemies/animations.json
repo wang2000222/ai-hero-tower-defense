@@ -1,0 +1,481 @@
+{
+  "version": 1,
+  "frame": {
+    "width": 320,
+    "height": 384,
+    "pivotX": 0.5,
+    "pivotY": 0.9166666666666666,
+    "facing": "left"
+  },
+  "enemies": [
+    {
+      "id": "goblin-grunt",
+      "name": "哥布林杂兵",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-grunt/idle.png",
+              "ms": 850
+            },
+            {
+              "sprite": "enemies/goblin-grunt/idle.png",
+              "ms": 850,
+              "scaleY": 1.015
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-grunt/idle.png",
+              "ms": 150,
+              "offsetX": 5,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/goblin-grunt/attack.png",
+              "ms": 120,
+              "event": "impact",
+              "offsetX": -5
+            },
+            {
+              "sprite": "enemies/goblin-grunt/idle.png",
+              "ms": 150
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-grunt/hit.png",
+              "ms": 110,
+              "offsetX": 5,
+              "event": "hurt"
+            },
+            {
+              "sprite": "enemies/goblin-grunt/idle.png",
+              "ms": 90
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "holdLastFrame": true,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-grunt/hit.png",
+              "ms": 90
+            },
+            {
+              "sprite": "enemies/goblin-grunt/down.png",
+              "ms": 350,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/goblin-grunt/down.png",
+              "ms": 80,
+              "event": "animation_end"
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-grunt/stride-1.png",
+              "ms": 100
+            },
+            {
+              "sprite": "enemies/goblin-grunt/stride-2.png",
+              "ms": 100
+            },
+            {
+              "sprite": "enemies/goblin-grunt/stride-3.png",
+              "ms": 100
+            },
+            {
+              "sprite": "enemies/goblin-grunt/stride-4.png",
+              "ms": 100
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "swift-spider",
+      "name": "疾行蜘蛛",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/swift-spider/idle.png",
+              "ms": 850
+            },
+            {
+              "sprite": "enemies/swift-spider/idle.png",
+              "ms": 850,
+              "scaleY": 1.015
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/swift-spider/idle.png",
+              "ms": 90,
+              "offsetX": 5,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/swift-spider/attack.png",
+              "ms": 120,
+              "event": "impact",
+              "offsetX": -5
+            },
+            {
+              "sprite": "enemies/swift-spider/idle.png",
+              "ms": 150
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/swift-spider/hit.png",
+              "ms": 110,
+              "offsetX": 5,
+              "event": "hurt"
+            },
+            {
+              "sprite": "enemies/swift-spider/idle.png",
+              "ms": 90
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "holdLastFrame": true,
+          "frames": [
+            {
+              "sprite": "enemies/swift-spider/hit.png",
+              "ms": 90
+            },
+            {
+              "sprite": "enemies/swift-spider/down.png",
+              "ms": 350,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/swift-spider/down.png",
+              "ms": 80,
+              "event": "animation_end"
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "enemies/swift-spider/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/swift-spider/move.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/swift-spider/walk-2.png"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "shield-goblin",
+      "name": "持盾哥布林",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/shield-goblin/idle.png",
+              "ms": 850
+            },
+            {
+              "sprite": "enemies/shield-goblin/idle.png",
+              "ms": 850,
+              "scaleY": 1.015
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/shield-goblin/idle.png",
+              "ms": 230,
+              "offsetX": 5,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/shield-goblin/attack.png",
+              "ms": 120,
+              "event": "impact",
+              "offsetX": -5
+            },
+            {
+              "sprite": "enemies/shield-goblin/idle.png",
+              "ms": 150
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/shield-goblin/hit.png",
+              "ms": 110,
+              "offsetX": 5,
+              "event": "hurt"
+            },
+            {
+              "sprite": "enemies/shield-goblin/idle.png",
+              "ms": 90
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "holdLastFrame": true,
+          "frames": [
+            {
+              "sprite": "enemies/shield-goblin/hit.png",
+              "ms": 90
+            },
+            {
+              "sprite": "enemies/shield-goblin/down.png",
+              "ms": 350,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/shield-goblin/down.png",
+              "ms": 80,
+              "event": "animation_end"
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "enemies/shield-goblin/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/shield-goblin/move.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/shield-goblin/walk-2.png"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "goblin-shaman",
+      "name": "哥布林萨满",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-shaman/idle.png",
+              "ms": 850
+            },
+            {
+              "sprite": "enemies/goblin-shaman/idle.png",
+              "ms": 850,
+              "scaleY": 1.015
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-shaman/idle.png",
+              "ms": 310,
+              "offsetX": 5,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/goblin-shaman/attack.png",
+              "ms": 120,
+              "event": "cast",
+              "offsetX": -5
+            },
+            {
+              "sprite": "enemies/goblin-shaman/idle.png",
+              "ms": 150
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-shaman/hit.png",
+              "ms": 110,
+              "offsetX": 5,
+              "event": "hurt"
+            },
+            {
+              "sprite": "enemies/goblin-shaman/idle.png",
+              "ms": 90
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "holdLastFrame": true,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-shaman/hit.png",
+              "ms": 90
+            },
+            {
+              "sprite": "enemies/goblin-shaman/down.png",
+              "ms": 350,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/goblin-shaman/down.png",
+              "ms": 80,
+              "event": "animation_end"
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "enemies/goblin-shaman/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/goblin-shaman/move.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/goblin-shaman/walk-2.png"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "goblin-giant",
+      "name": "哥布林巨人",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-giant/idle.png",
+              "ms": 850
+            },
+            {
+              "sprite": "enemies/goblin-giant/idle.png",
+              "ms": 850,
+              "scaleY": 1.015
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-giant/idle.png",
+              "ms": 180,
+              "offsetX": 5,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/goblin-giant/attack.png",
+              "ms": 210,
+              "event": "impact",
+              "offsetX": -5
+            },
+            {
+              "sprite": "enemies/goblin-giant/idle.png",
+              "ms": 310
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-giant/hit.png",
+              "ms": 110,
+              "offsetX": 5,
+              "event": "hurt"
+            },
+            {
+              "sprite": "enemies/goblin-giant/idle.png",
+              "ms": 90
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "holdLastFrame": true,
+          "frames": [
+            {
+              "sprite": "enemies/goblin-giant/hit.png",
+              "ms": 90
+            },
+            {
+              "sprite": "enemies/goblin-giant/down.png",
+              "ms": 650,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/goblin-giant/down.png",
+              "ms": 80,
+              "event": "animation_end"
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "enemies/goblin-giant/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/goblin-giant/move.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "enemies/goblin-giant/walk-2.png"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

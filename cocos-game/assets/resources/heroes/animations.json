@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "frame": {
+    "width": 320,
+    "height": 384,
+    "pivotX": 0.5,
+    "pivotY": 0.9166666666666666,
+    "facing": "right"
+  },
+  "heroes": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "heroes/deepseek/idle.png",
+              "ms": 800
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/deepseek/idle.png",
+              "ms": 120,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/deepseek/attack.png",
+              "ms": 115,
+              "event": "electric_bolt",
+              "offsetX": 6
+            },
+            {
+              "sprite": "heroes/deepseek/idle.png",
+              "ms": 130
+            }
+          ]
+        },
+        "cast": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/deepseek/idle.png",
+              "ms": 200,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/deepseek/cast.png",
+              "ms": 220,
+              "event": "dash_mark",
+              "offsetX": 0
+            },
+            {
+              "sprite": "heroes/deepseek/idle.png",
+              "ms": 180
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "heroes/deepseek/stride-1.png",
+              "ms": 100
+            },
+            {
+              "sprite": "heroes/deepseek/stride-2.png",
+              "ms": 100
+            },
+            {
+              "sprite": "heroes/deepseek/stride-3.png",
+              "ms": 100
+            },
+            {
+              "sprite": "heroes/deepseek/stride-4.png",
+              "ms": 100
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "heroes/claude/idle.png",
+              "ms": 800
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/claude/idle.png",
+              "ms": 220,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/claude/attack.png",
+              "ms": 115,
+              "event": "cannon_shell",
+              "offsetX": 6
+            },
+            {
+              "sprite": "heroes/claude/idle.png",
+              "ms": 130
+            }
+          ]
+        },
+        "cast": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/claude/idle.png",
+              "ms": 340,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/claude/cast.png",
+              "ms": 220,
+              "event": "burn_zone",
+              "offsetX": 0
+            },
+            {
+              "sprite": "heroes/claude/idle.png",
+              "ms": 180
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "heroes/claude/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "heroes/claude/walk-2.png"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "heroes/chatgpt/idle.png",
+              "ms": 800
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/chatgpt/idle.png",
+              "ms": 160,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/chatgpt/attack.png",
+              "ms": 115,
+              "event": "lance_hit",
+              "offsetX": 6
+            },
+            {
+              "sprite": "heroes/chatgpt/idle.png",
+              "ms": 130
+            }
+          ]
+        },
+        "cast": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/chatgpt/idle.png",
+              "ms": 280,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/chatgpt/cast.png",
+              "ms": 220,
+              "event": "shield_wall",
+              "offsetX": 0
+            },
+            {
+              "sprite": "heroes/chatgpt/idle.png",
+              "ms": 180
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "heroes/chatgpt/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "heroes/chatgpt/walk-2.png"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "heroes/gemini/idle.png",
+              "ms": 800
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/gemini/idle.png",
+              "ms": 180,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/gemini/attack.png",
+              "ms": 115,
+              "event": "star_beam",
+              "offsetX": 6
+            },
+            {
+              "sprite": "heroes/gemini/idle.png",
+              "ms": 130
+            }
+          ]
+        },
+        "cast": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/gemini/idle.png",
+              "ms": 300,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/gemini/cast.png",
+              "ms": 220,
+              "event": "star_lane",
+              "offsetX": 0
+            },
+            {
+              "sprite": "heroes/gemini/idle.png",
+              "ms": 180
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "heroes/gemini/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "heroes/gemini/walk-2.png"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "doubao",
+      "name": "豆包",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "heroes/doubao/idle.png",
+              "ms": 800
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/doubao/idle.png",
+              "ms": 200,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/doubao/attack.png",
+              "ms": 115,
+              "event": "frost_wave",
+              "offsetX": 6
+            },
+            {
+              "sprite": "heroes/doubao/idle.png",
+              "ms": 130
+            }
+          ]
+        },
+        "cast": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "heroes/doubao/idle.png",
+              "ms": 320,
+              "offsetX": -4,
+              "scaleY": 0.97
+            },
+            {
+              "sprite": "heroes/doubao/cast.png",
+              "ms": 220,
+              "event": "freeze_zone",
+              "offsetX": 0
+            },
+            {
+              "sprite": "heroes/doubao/idle.png",
+              "ms": 180
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "ms": 100,
+              "sprite": "heroes/doubao/walk-1.png"
+            },
+            {
+              "ms": 100,
+              "sprite": "heroes/doubao/walk-2.png"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

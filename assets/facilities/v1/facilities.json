@@ -1,0 +1,60 @@
+{
+  "height": 384,
+  "width": 320,
+  "sprites": [
+    {
+      "id": "barracks",
+      "image": "barracks.png",
+      "accent": null
+    },
+    {
+      "id": "prism",
+      "image": "prism.png",
+      "accent": null
+    },
+    {
+      "id": "matrix-fire",
+      "image": "matrix-fire.png",
+      "accent": "#FF6B35"
+    },
+    {
+      "id": "matrix-ice",
+      "image": "matrix-ice.png",
+      "accent": "#4FD8FF"
+    },
+    {
+      "id": "matrix-electric",
+      "image": "matrix-electric.png",
+      "accent": "#FFD54F"
+    },
+    {
+      "id": "matrix-poison",
+      "image": "matrix-poison.png",
+      "accent": "#76E04D"
+    },
+    {
+      "id": "matrix-dark",
+      "image": "matrix-dark.png",
+      "accent": "#B388FF"
+    },
+    {
+      "id": "superweapon-nuke",
+      "image": "superweapon-nuke.png",
+      "accent": "#FF5722"
+    },
+    {
+      "id": "superweapon-mind_control",
+      "image": "superweapon-mind_control.png",
+      "accent": "#E040FB"
+    },
+    {
+      "id": "superweapon-disassemble",
+      "image": "superweapon-disassemble.png",
+      "accent": "#FFCA28"
+    }
+  ],
+  "pivot": [
+    0.5,
+    0.917
+  ]
+}

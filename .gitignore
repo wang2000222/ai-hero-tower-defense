@@ -1,0 +1,16 @@
+# Cocos Creator generated directories
+**/library/
+**/temp/
+**/local/
+**/build/
+**/profiles/
+**/.creator/
+**/node_modules/
+**/temp-test-build/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

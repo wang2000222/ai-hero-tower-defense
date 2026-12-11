@@ -1,0 +1,109 @@
+{
+  "facilityOrder": ["barracks", "prism", "matrix", "superweapon"],
+  "facilities": {
+    "barracks": {
+      "type": "barracks",
+      "name": "英雄兵营",
+      "shortDesc": "召唤一名非统领英雄驻守据点",
+      "buildCost": 80,
+      "upgradeCosts": [75, 115],
+      "colorHex": "#4FC3F7"
+    },
+    "prism": {
+      "type": "prism",
+      "name": "光绫塔",
+      "shortDesc": "定点激光；多塔连线增幅主塔伤害",
+      "buildCost": 100,
+      "upgradeCosts": [90, 140],
+      "colorHex": "#00E5FF"
+    },
+    "matrix": {
+      "type": "matrix",
+      "name": "元素矩阵",
+      "shortDesc": "本局随机锁定五元素之一作战",
+      "buildCost": 110,
+      "upgradeCosts": [95, 145],
+      "colorHex": "#BA68C8"
+    },
+    "superweapon": {
+      "type": "superweapon",
+      "name": "超级武器",
+      "shortDesc": "随机锁定终极战术武器，手动释放",
+      "buildCost": 160,
+      "upgradeCosts": [120, 180],
+      "colorHex": "#FF5252"
+    }
+  },
+  "elementTypes": ["fire", "ice", "electric", "poison", "dark"],
+  "elements": {
+    "fire": {
+      "type": "fire",
+      "name": "火元素",
+      "shortDesc": "焰纹爆破：范围伤害并施加持续灼烧",
+      "colorHex": "#FF6B35",
+      "range": 260,
+      "attackInterval": 1.2,
+      "baseDamage": 46
+    },
+    "ice": {
+      "type": "ice",
+      "name": "冰元素",
+      "shortDesc": "极寒晶簇：减速70%并持续受冻伤",
+      "colorHex": "#4FD8FF",
+      "range": 265,
+      "attackInterval": 1.1,
+      "baseDamage": 34
+    },
+    "electric": {
+      "type": "electric",
+      "name": "电元素",
+      "shortDesc": "雷弧跳跃：在最多4个邻近目标间弹射",
+      "colorHex": "#FFD54F",
+      "range": 280,
+      "attackInterval": 0.95,
+      "baseDamage": 44
+    },
+    "poison": {
+      "type": "poison",
+      "name": "毒元素",
+      "shortDesc": "蚀毒气泡：可叠加永久中毒，每秒-0.5%最大生命",
+      "colorHex": "#76E04D",
+      "range": 260,
+      "attackInterval": 1.0,
+      "baseDamage": 24
+    },
+    "dark": {
+      "type": "dark",
+      "name": "暗元素",
+      "shortDesc": "暗环标记：使敌人承受全来源伤害+40%",
+      "colorHex": "#B388FF",
+      "range": 285,
+      "attackInterval": 1.05,
+      "baseDamage": 32
+    }
+  },
+  "superweaponTypes": ["nuke", "mind_control", "disassemble"],
+  "superweapons": {
+    "nuke": {
+      "type": "nuke",
+      "name": "战术核弹",
+      "shortDesc": "全图打击260伤，并留8秒持续辐射（新进场亦受辐射）",
+      "colorHex": "#FF5722",
+      "cooldown": 35
+    },
+    "mind_control": {
+      "type": "mind_control",
+      "name": "心灵控制",
+      "shortDesc": "随机转化最多3名非Boss敌人为150%满血属性友军",
+      "colorHex": "#E040FB",
+      "cooldown": 28
+    },
+    "disassemble": {
+      "type": "disassemble",
+      "name": "拆解重组",
+      "shortDesc": "吸收最多4名非Boss敌人，合成为1名累加属性的超级巨人",
+      "colorHex": "#FFCA28",
+      "cooldown": 32
+    }
+  }
+}
