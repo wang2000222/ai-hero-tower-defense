@@ -4,7 +4,7 @@ import {
   HeroRigPart,
 } from './view/HeroRig';
 import {
-  _decorator,
+  _decorator, AudioClip, AudioSource, profiler,
   Color,
   Component,
   EventTouch,
@@ -12,7 +12,7 @@ import {
   JsonAsset,
   Label,
   Node,
-  ResolutionPolicy,
+  ResolutionPolicy, Rect,
   resources,
   screen,
   SpriteFrame,
@@ -33,6 +33,7 @@ import {
   LevelsBundleConfig,
   MapData,
 } from './config/GameTypes';
+import {battlefield} from './core/Campaign';
 import { GameState } from './core/GameState';
 import { dist } from './core/MathUtils';
 import { DouyinPlatform } from './platform/DouyinPlatform';
@@ -143,7 +144,29 @@ export class GameBootstrap extends Component {
     const facilitySprites = new Map<string, SpriteFrame>();
 
     const tasks: Promise<void>[] = [];
+    const sounds=new Map<string,AudioClip>();
+    const output=this.node.addComponent(AudioSource);
+    tasks.push(new Promise<void>(resolve=>resources.loadDir('sfx',AudioClip,(err,clips)=>{
+      if(err)console.warn('战斗音效未加载',err);
+      else for(const clip of clips)sounds.set(clip.name,clip);
+      resolve();
+    })));
     let mapSprite!: SpriteFrame;
+    const art=new Map<string,SpriteFrame>();
+    for(const key of ['icons0','icons1','icons2','icons3','troops','props','world','forest']){
+      tasks.push(this.loadSpriteFrame('art/'+key).then(sheet=>{
+        art.set(key,sheet);
+        const grid=key.startsWith('icons')?6:key==='troops'||key==='props'?4:0;
+        const edge=sheet.texture.width/grid, inset=key==='props'?1:4;
+        for(let i=0;i<grid*grid;i++){
+          const tile=new SpriteFrame();
+          tile.reset({texture:sheet.texture,rect:new Rect(i%grid*edge+inset,Math.floor(i/grid)*edge+inset,edge-2*inset,edge-2*inset)});
+          art.set(key+'-'+i,tile);
+        }
+      }));
+    }
+    let meadow!:SpriteFrame;
+    tasks.push(this.loadSpriteFrame("maps/twin-fork-bridges/meadow").then(frame=>{meadow=frame;}));
     let heroAnims!: AnimManifest;
     let enemyAnims!: AnimManifest;
 
@@ -236,7 +259,7 @@ export class GameBootstrap extends Component {
     ];
     for (const { units, frames } of groups) {
       const paths = new Set(units.flatMap((unit) =>
-        (unit.clips.move?.frames ?? []).map((frame) => frame.sprite.replace(/\.png$/, '')),
+        Object.values(unit.clips).flatMap(clip=>clip.frames.map(frame=>frame.sprite.replace(/\.png$/, ''))),
       ));
       for (const path of paths) {
         if (frames.has(path)) continue;
@@ -248,7 +271,11 @@ export class GameBootstrap extends Component {
     await Promise.all(moveLoads);
 
     this.assets = {
-      mapSprite,
+      play:(key,volume)=>{
+        const clip=sounds.get(key);
+        if(clip)output.playOneShot(clip,volume);
+      },
+      mapSprite, meadow,art,
       heroSprites,
       enemySprites,
       weaponSprites,
@@ -264,6 +291,7 @@ export class GameBootstrap extends Component {
     }
 
     this.initGameLayers();
+    profiler.hideStats();
   }
 
   private loadSpriteFrame(basePath: string): Promise<SpriteFrame> {
@@ -297,23 +325,8 @@ export class GameBootstrap extends Component {
     this.node.addChild(touchNode);
     this.touchLayer = touchNode;
 
-    for (const slot of ConfigStore.mapData.towerSlots) {
-      const point = this.renderer.mapToScreen(slot.x, slot.y);
-      const size = Math.max(64, slot.radius * this.renderer.mapScale * 2.65);
-      const target = createUINode('TowerSlot_' + slot.id, size, size);
-      target.setPosition(point.x, point.y, 0);
-      target.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
-        event.propagationStopped = true;
-        if (this.inputMode.type === 'aim_commander_skill') {
-          this.onBattlefieldTap(event);
-        } else {
-          this.onTowerSlotTap(slot.id);
-        }
-      });
-      touchNode.addChild(target);
-    }
-
     this.hud = new HudController(this.node, this.assets, {
+      aim:mode=>{this.inputMode=mode;if(mode.type==='rally')this.selectedSlotId=mode.slotId;},
       onStartMatch: (lvl, hero) => this.startMatch(lvl, hero),
       onConfirmBuildFacility: (slotId, fac) =>
         this.handleConfirmBuildFacility(slotId, fac),
@@ -336,6 +349,7 @@ export class GameBootstrap extends Component {
         if (this.gameState?.buildTower(slotId, 'barracks', heroId)) {
           this.inputMode = { type: 'normal' };
           this.selectedSlotId = slotId;
+          // The squad marches to its initial road post immediately.
         }
       },
       onUpgradeTower: (slotId) => {
@@ -374,7 +388,14 @@ export class GameBootstrap extends Component {
     this.selectedSlotId = null;
 
     this.renderer?.reset();
-    this.gameState = new GameState(level, ConfigStore.mapData, commander);
+    const progress=this.hud!.progress;
+    const resume=level.difficulty===3?progress.checkpoint:undefined;
+    if(resume)commander=JSON.parse(resume).data.commander.heroId;
+    this.lastCommander=commander;
+    this.gameState = new GameState(level,battlefield(ConfigStore.mapData,level.stage!),commander,{
+      profile:progress,resume,save:p=>DouyinPlatform.setStorage('forest-v2',p),
+    });
+    this.gameState.soundOn=DouyinPlatform.getStorage('forest-sound',true);
   }
 
   private handleConfirmBuildFacility(
@@ -460,6 +481,13 @@ export class GameBootstrap extends Component {
       return;
     }
 
+    if(this.inputMode.type==='rally'||this.inputMode.type==='tech'){
+      const ok=this.inputMode.type==='rally'?this.gameState.setRally(this.inputMode.slotId,mapPt.x,mapPt.y,this.inputMode.group):
+        this.gameState.castTech(this.inputMode.index,mapPt);
+      if(ok)this.inputMode={type:'normal'};
+      else this.gameState.vfxQueue.push({type:'floating_text',...mapPt,text:'请选择范围内可用位置',colorHex:'#FFAA66'});
+      return;
+    }
     if (this.inputMode.type === 'aim_commander_skill') {
       if (this.gameState.castCommanderSkill(mapPt.x, mapPt.y)) {
         DouyinPlatform.vibrateShort('medium');
@@ -498,6 +526,7 @@ export class GameBootstrap extends Component {
     if (!this.gameState || !this.renderer || !this.hud) {
       return;
     }
+    const before = this.gameState.elapsedTime;
     if (!this.hud.isModalOpen()) {
       this.gameState.update(dt);
     }
@@ -505,7 +534,7 @@ export class GameBootstrap extends Component {
       this.gameState,
       this.inputMode,
       this.selectedSlotId,
-      dt,
+      this.gameState.elapsedTime - before || (this.gameState.phase === 'playing' ? 0 : dt),
     );
     this.hud.sync(this.gameState, this.inputMode);
   }

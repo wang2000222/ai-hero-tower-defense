@@ -273,7 +273,9 @@ export class HeroRig {
     dt: number,
     point: Point,
     attack = false,
+    castRemaining = 0,
   ): void {
+    if (dt === 0 && visible && this.root.active && this.last) return;
     this.root.active = visible;
     const previous = this.last;
     const previousFacing = this.facing;
@@ -288,13 +290,15 @@ export class HeroRig {
       moving &&
       localDistance > 0.08 &&
       localDistance < cycleDist * 0.7;
-    const delta = Math.min(dt, 0.08);
+    const delta = Math.min(dt, 0.2);
     this.attackTime = attack ? (this.attacking ? this.attackTime + delta : 0) : 0;
     this.attacking = attack;
 
     if (walking) {
       this.phase = (this.phase + localDistance / cycleDist) % 1;
-      if (Math.abs(dx) > Math.abs(dy) * 0.2 && Math.abs(dx) > 0.25) {
+      if (castRemaining > 0) {
+        this.facing = facing;
+      } else if (Math.abs(dx) > Math.abs(dy) * 0.2) {
         this.facing = dx > 0;
       }
       this.axis = { x: (this.facing ? dx : -dx) / distance, y: dy / distance };
@@ -320,11 +324,18 @@ export class HeroRig {
       ((1 - Math.cos(this.phase * Math.PI * 4)) * 2.2 -
         Math.abs(this.axis.y) * 21) *
       this.blend;
-    this.upper.setPosition(this.blend * 3, hipLift + breathe * 1.6, 0);
-    this.head.angle = step * 1.4 * this.blend + breathe * 1.1;
+    // Keep feet on their travel cycle while the torso and hands cast independently.
+    const progress = 1 - Math.max(0, Math.min(1, castRemaining / 0.55));
+    const lift = Math.sin(Math.PI * Math.sqrt(progress)) ** 2;
+    const reach = Math.sin(Math.PI * progress) ** 2;
+    const slash = this.profile === HERO_RIG_PROFILES.deepseek;
+    const strike = attack ? Math.sin(Math.PI * Math.min(1, this.attackTime / 0.32)) ** 2 : 0;
+    this.upper.angle = (slash ? -4 : 3) * lift - 3 * reach - 2 * strike;
+    this.upper.setPosition(this.blend * 3 + reach * 6, hipLift + breathe * 1.6 + lift * 4, 0);
+    this.head.angle = step * 1.4 * this.blend + breathe * 1.1 - this.upper.angle * 0.65;
 
     const recoil = attack
-      ? Math.max(0, 1 - Math.abs(this.attackTime - 0.085) / 0.085)
+      ? Math.sin(Math.PI * Math.min(1, this.attackTime / 0.19)) ** 2
       : 0;
     const pace = walking
       ? Math.min(1.4, localDistance / (Math.max(delta, 0.001) * 440))
@@ -371,11 +382,11 @@ export class HeroRig {
     this.torso.setScale(1 + breathe * 0.008, 1 + breathe * 0.019, 1);
     const w = this.profile.weapon;
     this.weapon.setPosition(
-      w.x - step * 1.25 * this.blend - recoil * 9,
-      w.y + breathe * 2.6 - hipLift * 0.3 + recoil * 5,
+      w.x - step * 1.25 * this.blend - recoil * 9 + reach * 15 + strike * 5,
+      w.y + breathe * 2.6 - hipLift * 0.3 + recoil * 5 + lift * (slash ? 10 : 22),
       0,
     );
-    this.weapon.angle = -step * 1.45 * this.blend + breathe * 1.7 + recoil * 8;
+    this.weapon.angle = -step * 1.45 * this.blend + breathe * 1.7 + recoil * 8 + lift * (slash ? 38 : 24) - reach * (slash ? 56 : 12);
 
     this.placeLeg(this.far, (this.phase + 0.5) % 1, 10, -3, hipLift);
     this.placeLeg(this.near, this.phase, -10, 0, hipLift);

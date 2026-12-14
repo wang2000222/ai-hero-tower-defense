@@ -13,7 +13,7 @@ export type ElementType = 'fire' | 'ice' | 'electric' | 'poison' | 'dark';
 
 export type SuperweaponType = 'nuke' | 'mind_control' | 'disassemble';
 
-export type LaneId = 'left' | 'right';
+export type LaneId = 'left' | 'right' | 'center';
 
 export type DamageType = 'physical' | 'magic';
 
@@ -21,6 +21,8 @@ export type InputMode =
   | { type: 'normal' }
   | { type: 'build'; facility: FacilityType }
   | { type: 'aim_commander_skill' }
+  | { type: 'tech'; index: number }
+  | { type: 'rally'; slotId: string; group?:number }
   | { type: 'choose_barracks_hero'; slotId: string };
 
 export interface Point2D {
@@ -44,6 +46,7 @@ export interface WaveGroupDef {
 }
 
 export interface WaveDef {
+  hpScale?: number;
   wave: number;
   groups: WaveGroupDef[];
 }
@@ -59,6 +62,7 @@ export interface MapData {
     scaleMode: 'contain';
   };
   enemyRoutes: {
+    center?: [number,number][];
     left: [number, number][];
     right: [number, number][];
   };
@@ -80,6 +84,8 @@ export interface MapData {
 }
 
 export interface LevelConfig {
+  stage?: number;
+  difficulty?: number;
   id: string;
   name: string;
   subtitle: string;
@@ -194,7 +200,7 @@ export interface FacilityConfig {
   name: string;
   shortDesc: string;
   buildCost: number;
-  upgradeCosts: [number, number];
+  upgradeCosts: [number, number, number, number];
   colorHex: string;
 }
 
@@ -232,6 +238,7 @@ export interface BalanceConfig {
     warningLeadSeconds: number;
   };
   economy: {
+    waveGrant: number;
     sellRefundRatio: number;
     towerLevelDamageBonus: number;
     superweaponLevelBonus: number;
@@ -253,6 +260,7 @@ export interface BalanceConfig {
     attackInterval: number;
     feederBonus: number;
     maxFeeders: number;
+    armorBonus: number;
   };
   elements: {
     fire: { radius: number; burnDuration: number; burnDps: number };
@@ -357,6 +365,16 @@ export interface EnemyConfig {
 }
 
 export interface TowerInstance {
+  element?: ElementType;
+  shots?: number;
+  locked?:number;
+  lockCount?:number;
+  squad?: {role:number;group:number;uid?:number;wait:number}[];
+  second?:Point2D;
+  guard?: Point2D;
+  rally?: Point2D;
+  roadRadius?: number;
+  priority?: 'auto' | 'front' | 'heavy' | 'support';
   slotId: string;
   x: number;
   y: number;
@@ -385,18 +403,33 @@ export interface TowerInstance {
   prismMultiplier: number;
   lastTargetPos?: Point2D;
   fireFlashTimer: number;
-  animState: 'idle' | 'attack' | 'cast';
+  animState: 'idle' | 'move' | 'attack' | 'cast';
   animTimer: number;
   facingRight: boolean;
 }
 
 export interface EnemyInstance {
+  link?:number;
+  reflectAt?:number;
+  lastHit?:number;
+  warnAt?:number;
+  element?:ElementType;
+  reactionAt?:number;
+  role?: number;
+  elite?: boolean;
+  skillAt?: number;
+  stagePhase?: number;
+  summoned?: boolean;
+  revived?: boolean;
+  frenzy?: boolean;
   uid: number;
   configId: EnemyId;
   name: string;
   damageType: DamageType;
   lane: LaneId;
   waypointIndex: number;
+  roadOffset?:number;
+  shiftAt?:number;
   x: number;
   y: number;
   hp: number;
@@ -410,6 +443,7 @@ export interface EnemyInstance {
   baseDamage: number;
   isBoss: boolean;
   renderScale: number;
+  spawnWave: number;
   routeProgress: number;
   facingRight: boolean;
   animState: 'move' | 'attack' | 'hit' | 'down';
@@ -438,7 +472,11 @@ export interface AllyUnitInstance {
   uid: number;
   sourceEnemyId: EnemyId | 'super-giant';
   name: string;
-  kind: 'mind_control' | 'super_giant';
+  kind: 'mind_control' | 'super_giant' | 'soldier';
+  slot?:string;
+  job?:number;
+  strikes?:number;
+  post?:Point2D;
   x: number;
   y: number;
   hp: number;
@@ -547,6 +585,7 @@ export interface GameSettings {
 export type BurstStyle = 'summon' | 'fire' | 'ice' | 'poison' | 'dark';
 
 export type VfxEvent =
+  | {type:'sound';key:string;priority:number}
   | {
       type: 'laser';
       fromX: number;

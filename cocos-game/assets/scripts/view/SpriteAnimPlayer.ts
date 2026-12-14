@@ -40,6 +40,7 @@ export class SpriteAnimDriver {
   private frameIndex = 0;
   private frameElapsedMs = 0;
   private stride = 0;
+  private actionAge = 0;
   private idleTime = 0;
   private previousPosition: { x: number; y: number } | null = null;
   private travelFacing: boolean | null = null;
@@ -60,6 +61,7 @@ export class SpriteAnimDriver {
     dt: number,
     position?: { x: number; y: number },
   ): void {
+    if (dt === 0 && this.currentClipName === clipName) return;
     const advancing = clipName === 'move' && this.clips.move?.frames.length && position;
     let stepBob = 0;
     if (advancing && position && this.previousPosition) {
@@ -70,7 +72,7 @@ export class SpriteAnimDriver {
       if (distance < strideLength * 2) {
         this.stride = (this.stride + distance / strideLength) % 1;
       }
-      if (Math.abs(dx) > Math.max(0.35, Math.abs(dy) * 0.18)) {
+      if (Math.abs(dx) > Math.max(0.015, Math.abs(dy) * 0.18)) {
         this.travelFacing = dx > 0;
       }
       if (distance < 0.025) {
@@ -92,9 +94,15 @@ export class SpriteAnimDriver {
 
     if (this.currentClipName !== clipName) {
       this.currentClipName = clipName;
-      this.frameIndex = 0;
+      // Damage resolves on the first combat tick. Show contact on that tick too.
+      const impact = clipName === 'attack'
+        ? clip.frames.findIndex(f => f.event === 'impact' || f.event === 'cast')
+        : 0;
+      this.frameIndex = Math.max(0, impact);
+      this.actionAge = 0;
       this.frameElapsedMs = 0;
     } else {
+      this.actionAge += dt;
       this.frameElapsedMs += dt * 1000;
       while (this.frameElapsedMs >= Math.max(16, clip.frames[this.frameIndex].ms)) {
         const curMs = Math.max(16, clip.frames[this.frameIndex].ms);
@@ -129,9 +137,14 @@ export class SpriteAnimDriver {
     this.spriteNode.setScale(
       new Vec3(flipX * this.baseScale * (1 - breath * .012), scaleY * this.baseScale, 1),
     );
+    const hit = clipName === 'hit';
+    const duration = hit ? 0.18 : 0.28;
+    const t = Math.min(1, this.actionAge / duration);
+    const impulse = hit || clipName === 'attack' ? (1 - t) ** 2 * (1 + 2 * t) : 0;
+    const lean = impulse * (hit ? -4 : 3) * (facingRight ? 1 : -1);
     const ox = (frame.offsetX ?? 0) * flipX * this.baseScale * 1.4;
     const oy = -(frame.offsetY ?? 0) * this.baseScale * 1.4;
-    this.spriteNode.setPosition(new Vec3(ox, oy + stepBob, 0));
-    this.spriteNode.angle = ((frame.rotationDeg ?? 0) + breath * 1.35) * -flipX;
+    this.spriteNode.setPosition(new Vec3(ox + lean * this.baseScale * 3, oy + stepBob, 0));
+    this.spriteNode.angle = ((frame.rotationDeg ?? 0) + breath * 1.35) * -flipX - lean;
   }
 }

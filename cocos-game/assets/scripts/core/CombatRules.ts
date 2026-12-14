@@ -163,7 +163,10 @@ export function computePrismLinks(
   for (const p of prisms) {
     const feeders = mainToFeeders[p.slotId];
     if (feeders) {
-      multipliers[p.slotId] = 1 + feeders.length * feederBonus;
+      multipliers[p.slotId] = 1 + feeders.reduce((sum, id) => {
+        const level = prisms.find(t => t.slotId === id)?.level ?? 1;
+        return sum + feederBonus * (1 + (level - 1) * 0.4);
+      }, 0);
     } else if (feederToMain[p.slotId]) {
       multipliers[p.slotId] = 0;
     } else {

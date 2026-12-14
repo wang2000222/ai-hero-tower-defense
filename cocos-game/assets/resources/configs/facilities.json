@@ -1,20 +1,35 @@
 {
-  "facilityOrder": ["barracks", "prism", "matrix", "superweapon"],
+  "facilityOrder": [
+    "barracks",
+    "prism",
+    "matrix",
+    "superweapon"
+  ],
   "facilities": {
     "barracks": {
       "type": "barracks",
       "name": "英雄兵营",
-      "shortDesc": "召唤一名非统领英雄驻守据点",
+      "shortDesc": "召唤英雄，可指定驻守位置或召回兵营",
       "buildCost": 80,
-      "upgradeCosts": [75, 115],
+      "upgradeCosts": [
+        65,
+        90,
+        125,
+        165
+      ],
       "colorHex": "#4FC3F7"
     },
     "prism": {
       "type": "prism",
       "name": "光绫塔",
-      "shortDesc": "定点激光；多塔连线增幅主塔伤害",
+      "shortDesc": "无视护甲，按目标基础护甲追加伤害，可连线供能",
       "buildCost": 100,
-      "upgradeCosts": [90, 140],
+      "upgradeCosts": [
+        75,
+        105,
+        145,
+        190
+      ],
       "colorHex": "#00E5FF"
     },
     "matrix": {
@@ -22,19 +37,35 @@
       "name": "元素矩阵",
       "shortDesc": "本局随机锁定五元素之一作战",
       "buildCost": 110,
-      "upgradeCosts": [95, 145],
+      "upgradeCosts": [
+        80,
+        110,
+        150,
+        195
+      ],
       "colorHex": "#BA68C8"
     },
     "superweapon": {
       "type": "superweapon",
       "name": "超级武器",
       "shortDesc": "随机锁定终极战术武器，手动释放",
-      "buildCost": 160,
-      "upgradeCosts": [120, 180],
+      "buildCost": 120,
+      "upgradeCosts": [
+        95,
+        135,
+        175,
+        225
+      ],
       "colorHex": "#FF5252"
     }
   },
-  "elementTypes": ["fire", "ice", "electric", "poison", "dark"],
+  "elementTypes": [
+    "fire",
+    "ice",
+    "electric",
+    "poison",
+    "dark"
+  ],
   "elements": {
     "fire": {
       "type": "fire",
@@ -66,11 +97,11 @@
     "poison": {
       "type": "poison",
       "name": "毒元素",
-      "shortDesc": "蚀毒气泡：可叠加永久中毒，每秒-0.5%最大生命",
+      "shortDesc": "永久叠毒，每层每秒扣除最大生命的1.2%",
       "colorHex": "#76E04D",
       "range": 260,
-      "attackInterval": 1.0,
-      "baseDamage": 24
+      "attackInterval": 1,
+      "baseDamage": 33
     },
     "dark": {
       "type": "dark",
@@ -82,7 +113,11 @@
       "baseDamage": 32
     }
   },
-  "superweaponTypes": ["nuke", "mind_control", "disassemble"],
+  "superweaponTypes": [
+    "nuke",
+    "mind_control",
+    "disassemble"
+  ],
   "superweapons": {
     "nuke": {
       "type": "nuke",

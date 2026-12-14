@@ -476,6 +476,1062 @@
           ]
         }
       }
+    },
+    {
+      "id": "forest-3",
+      "name": "哥布林弓箭手",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-3-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-3.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-6",
+      "name": "森林野狼",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-6-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-6.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-7",
+      "name": "狼骑兵",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-7-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-7.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-8",
+      "name": "剧毒蜘蛛",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-8-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-8.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-9",
+      "name": "哥布林祭司",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-9-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-9.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-10",
+      "name": "爆破手",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-10-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-10.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-11",
+      "name": "暗影刺客",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-11-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-11.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-12",
+      "name": "投石手",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-12-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-12.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-13",
+      "name": "森林巨魔",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-13-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-13.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-14",
+      "name": "皇家禁卫",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-14-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-14.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-15",
+      "name": "哥布林暴君",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-15-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-15.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forest-16",
+      "name": "战争图腾",
+      "clips": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 700
+            }
+          ]
+        },
+        "move": {
+          "loop": true,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 115,
+              "rotationDeg": -4
+            },
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 115,
+              "offsetY": -8
+            },
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 115,
+              "rotationDeg": 4
+            },
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 115
+            }
+          ]
+        },
+        "attack": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 120,
+              "event": "windup"
+            },
+            {
+              "sprite": "enemies/forest/forest-16-strike.png",
+              "ms": 200,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 120
+            }
+          ]
+        },
+        "hit": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 90,
+              "rotationDeg": 8
+            },
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 80
+            }
+          ]
+        },
+        "down": {
+          "loop": false,
+          "frames": [
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 95,
+              "rotationDeg": 17
+            },
+            {
+              "sprite": "enemies/forest/forest-16.png",
+              "ms": 360,
+              "rotationDeg": 65,
+              "scaleY": 0.55
+            }
+          ]
+        }
+      }
     }
   ]
 }

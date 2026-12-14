@@ -22,7 +22,10 @@ import { AnimClipSpec, AnimManifest, SpriteAnimDriver } from './SpriteAnimPlayer
 import { createUINode } from './UiNodeUtils';
 
 export interface AssetBundle {
+  play:(key:string,volume:number)=>void;
   mapSprite: SpriteFrame;
+  meadow:SpriteFrame;
+  art:Map<string,SpriteFrame>;
   heroSprites: Map<string, SpriteFrame>;
   enemySprites: Map<string, SpriteFrame>;
   weaponSprites: Map<string, SpriteFrame>;
@@ -86,6 +89,7 @@ export class BattleRenderer {
 
   private readonly worldNode: Node;
   private readonly floorGfx: Graphics;
+  private readonly shotGfx: Graphics;
   private readonly linkGfx: Graphics;
   private readonly unitLayer: Node;
   private readonly vfxGfx: Graphics;
@@ -141,12 +145,17 @@ export class BattleRenderer {
     mapNode.setPosition(0, this.mapCenterY, 0);
     this.worldNode.addChild(mapNode);
 
+    this.background=mapSp;
+    this.roads=this.createGfxLayer('CampaignRoads',this.worldNode);
+    this.scenery=createUINode('ForestScenery',720,980);
+    this.worldNode.addChild(this.scenery);
     this.floorGfx = this.createGfxLayer('FloorGfx', this.worldNode);
     this.linkGfx = this.createGfxLayer('LinkGfx', this.worldNode);
 
     this.unitLayer = createUINode('UnitLayer', 720, 1280);
     this.worldNode.addChild(this.unitLayer);
 
+    this.shotGfx=this.createGfxLayer('Flights',this.worldNode);
     this.vfxGfx = this.createGfxLayer('VfxGfx', this.worldNode);
 
     this.textLayer = createUINode('FloatingTextLayer', 720, 1280);
@@ -203,8 +212,9 @@ export class BattleRenderer {
   ): void {
     this.pulseClock += dt;
     this.consumeVfxEvents(state);
-    this.updateCameraShakeAndFlash(state, dt);
+    if (dt > 0) this.updateCameraShakeAndFlash(state, dt);
 
+    this.paintMap(state);
     this.drawFloorAndSlots(state, inputMode, selectedSlotId);
     this.drawPrismLinksAndZones(state);
     this.syncCommander(state, dt);
@@ -216,7 +226,24 @@ export class BattleRenderer {
     this.updateFloatingLabels(dt);
   }
 
+  private lastSound=new Map<string,number>();
+  private voices:number[]=[];
   private consumeVfxEvents(state: GameState): void {
+    const cues=new Map<string,number>();
+    for(const ev of state.vfxQueue){
+      if(ev.type==='sound')cues.set(ev.key,ev.priority);
+      else if(ev.type==='ring_burst'&&ev.style)cues.set(ev.style,2);
+      else if(ev.type==='laser'||ev.type==='chain_lightning')cues.set(ev.type,2);
+      else if(ev.type==='nuke'||ev.type==='mind_control'||ev.type==='disassemble')cues.set(ev.type,4);
+    }
+    const now=Date.now();
+    this.voices=this.voices.filter(until=>until>now);
+    if(state.soundOn)for(const [key,priority] of [...cues].sort((a,b)=>b[1]-a[1])){
+      if(this.voices.length>=(priority>=3?16:9)||now-(this.lastSound.get(key)??0)<(priority>=3?240:130))continue;
+      this.lastSound.set(key,now);
+      this.voices.push(now+(priority>=3?1000:450));
+      this.assets.play(key,priority>=3?.65:priority===2?.35:.2);
+    }
     while (state.vfxQueue.length > 0) {
       const ev = state.vfxQueue.shift()!;
       this.handleVfxEvent(state, ev);
@@ -349,6 +376,110 @@ export class BattleRenderer {
     }
   }
 
+  private background!:Sprite;
+  private roads!:Graphics;
+  private scenery!:Node;
+  private pads=new Map<string,Node>();
+  private drawnMap='';
+  private paintMap(state:GameState){
+    const map=state.mapData;
+    if(map.id===this.drawnMap)return;
+    this.drawnMap=map.id;
+    const g=this.roads;
+    g.clear();
+    const stage=state.run?.stage??5;
+    for(const node of this.scenery.children.slice())node.destroy();
+    this.pads.clear();
+    const keep=map.id.startsWith('keep-');
+    this.background.spriteFrame=keep?this.assets.art.get('forest')!:stage===5?this.assets.mapSprite:this.assets.meadow;
+    const prop=(index:number,x:number,y:number,size:number)=>{
+      const spot=this.mapToScreen(x,y);
+      const node=createUINode('Detail'+index,size,size);
+      node.setPosition(spot.x,spot.y,0);
+      this.scenery.addChild(node);
+      const sp=node.addComponent(Sprite);sp.sizeMode=Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame=this.assets.art.get('props-'+index)!;
+      return node;
+    };
+    if(!keep&&stage!==5){
+      const decor=[[0,1,2,3],[6,7,1,11],[4,8,9,10]][stage<7?0:stage<10?1:2];
+      const lanes=Object.values(map.enemyRoutes).filter(Boolean);
+      const placed:Point2D[]=[];
+      const scatter=(x:number,y:number,size:number,index:number)=>{
+        if(map.towerSlots.some(t=>Math.hypot(t.x-x,t.y-y)<size+42))return;
+        if(lanes.some(route=>route.some(([a,b])=>Math.hypot(a-x,b-y)<size+38)))return;
+        if(placed.some(p=>Math.hypot(p.x-x,p.y-y)<size*1.3))return;
+        if([4,9].includes(stage)&&Math.abs(y-590)<130)return;
+        placed.push({x,y});prop(index,x,y,size);
+      };
+      for(let i=0;i<58;i++){
+        const x=84+((i*317+stage*67)%881),y=115+((i*409+stage*31)%1000);
+        scatter(x,y,56+(i%3)*9,decor[(i+stage)%4]);
+      }
+      for(let side=0;side<2;side++)for(let i=0;i<12;i++)scatter(side?974:78,102+i*115,80,i%4===2?7:0);
+      prop(12,map.base.x,map.base.y+40,126);
+      prop(7,235,1340,127);prop(0,801,1350,135);
+      prop(0,121,1356,113);prop(2,349,1390,70);prop(7,940,1382,102);
+    }
+    for(const t of map.towerSlots)this.pads.set(t.id,prop(14,t.x,t.y,64));
+    if(keep){
+      if(stage>1){prop(stage%6,114,1220,84);prop(stage%5+5,897,1240,88);}
+      if(stage>=13){prop(8+stage%4,125,300,90);prop(8+(stage+1)%4,903,302,90);}
+      return;
+    }
+    if(stage===5)return;
+    const paths=Array.from(new Set(Object.values(map.enemyRoutes).filter(Boolean)));
+    const W=this.mapW*this.mapScale,H=this.mapH*this.mapScale;
+    g.fillColor=stage>=13?new Color(80,36,28,100):stage>=7?new Color(11,29,75,100):new Color(25,53,31,45);
+    g.fillRect(-W/2,this.mapCenterY-H/2,W,H);
+    if(stage===4||stage===9){
+      for(const w of [128,107,83]){
+        g.lineWidth=w*this.mapScale;
+        g.strokeColor=w===128?new Color(66,88,63,255):w===107?new Color(94,189,180,255):new Color(48,126,141,255);
+        for(let x=0;x<=1060;x+=20){
+          const p=this.mapToScreen(x,590+Math.sin(x/90)*15);
+          if(!x)g.moveTo(p.x,p.y);else g.lineTo(p.x,p.y);
+        }
+        g.stroke();
+      }
+    }
+    const stone=stage>=13;
+    const layers:[number,Color][]=[
+      [108,new Color(31,40,24,85)],[96,new Color(86,61,35,240)],
+      [88,stone?new Color(168,144,120):new Color(226,183,114)],
+      [72,stone?new Color(123,112,101):new Color(228,159,79)],
+      [59,stone?new Color(151,131,112):new Color(245,183,98)]
+    ];
+    for(const [width,color] of layers){
+      g.lineWidth=width*this.mapScale;g.strokeColor=color;
+      for(const route of paths){
+        route.forEach(([x,y],i)=>{
+          const pt=this.mapToScreen(x,y);
+          if(i===0)g.moveTo(pt.x,pt.y);else g.lineTo(pt.x,pt.y);
+        });
+        g.stroke();
+      }
+    }
+    for(const route of paths){
+      route.forEach(([x,y],i)=>{
+        const p=this.mapToScreen(x,y);
+        if((stage===4||stage===9)&&Math.abs(y-590)<90){
+          g.fillColor=new Color(100,63,39);g.fillRect(p.x-37,p.y-10,74,20);
+          g.fillColor=new Color(183,117,64);g.fillRect(p.x-34,p.y-8,68,15);
+          g.fillColor=new Color(247,193,116);g.fillRect(p.x-34,p.y+5,68,2);
+        }else{
+          g.fillColor=new Color(99,68,39,65);
+          g.ellipse(p.x+Math.sin(i*29)*20,p.y,2+i%4,1.5);g.fill();
+          g.fillColor=new Color(255,238,196,85);
+          g.ellipse(p.x+Math.cos(i*19)*16,p.y+3,2,1.3);g.fill();
+        }
+      });
+      const entry=this.mapToScreen(route[0][0],105);
+      g.strokeColor=new Color(166,53,24);g.lineWidth=5;
+      g.moveTo(entry.x-10,entry.y+8);g.lineTo(entry.x,entry.y-2);g.lineTo(entry.x+10,entry.y+8);g.stroke();
+    }
+  }
+
   private drawFloorAndSlots(
     state: GameState,
     inputMode: InputMode,
@@ -366,6 +497,7 @@ export class BattleRenderer {
     for (const slot of state.mapData.towerSlots) {
       const p = this.mapToScreen(slot.x, slot.y);
       const tower = state.getTowerAtSlot(slot.id);
+      const pad=this.pads.get(slot.id);if(pad)pad.active=!tower;
       const r = slot.radius * this.mapScale;
 
       if (!tower) {
@@ -373,36 +505,17 @@ export class BattleRenderer {
         const canAffordAny = state.gold >= minFacilityCost;
         const pulse = 0.5 + 0.5 * Math.sin(this.pulseClock * 4);
 
-        g.fillColor = isSelected
-          ? new Color(255, 225, 90, 55)
-          : canAffordAny
-            ? new Color(80, 235, 165, Math.round(24 + 22 * pulse))
-            : new Color(20, 26, 38, 60);
-        g.ellipse(p.x, p.y, r, r * 0.69);
-        g.fill();
-
-        g.lineWidth = isSelected ? 3.5 : canAffordAny ? 2.8 : 2;
-        g.strokeColor = isSelected
-          ? new Color(255, 230, 90, 255)
-          : canAffordAny
-            ? new Color(110, 248, 178, Math.round(165 + 70 * pulse))
-            : new Color(220, 225, 235, 115);
-        g.ellipse(p.x, p.y, r, r * 0.69);
-        g.stroke();
-
-        // Draw subtle "+" build icon inside empty slot
-        const arm = r * 0.36;
-        g.lineWidth = 2.5;
-        g.strokeColor = isSelected
-          ? new Color(255, 235, 120, 255)
-          : canAffordAny
-            ? new Color(170, 255, 210, 225)
-            : new Color(220, 225, 235, 120);
-        g.moveTo(p.x - arm, p.y);
-        g.lineTo(p.x + arm, p.y);
-        g.moveTo(p.x, p.y - arm);
-        g.lineTo(p.x, p.y + arm);
-        g.stroke();
+        if(isSelected){
+          g.strokeColor=hexToColor('#FFF0A6');g.lineWidth=2;
+          g.ellipse(p.x,p.y,r*1.2,r*.87);g.stroke();
+        }
+        const arm=r*.29;
+        for(const offset of [-2,0]){
+          g.lineWidth=offset?5:3.5;
+          g.strokeColor=offset?hexToColor('#543520'):canAffordAny?new Color(255,251,186,205+45*pulse):hexToColor('#B9A78B');
+          g.moveTo(p.x-arm,p.y+offset);g.lineTo(p.x+arm,p.y+offset);
+          g.moveTo(p.x,p.y-arm+offset);g.lineTo(p.x,p.y+arm+offset);g.stroke();
+        }
       } else {
         const isSelected = selectedSlotId === slot.id;
         const facColor = hexToColor(ConfigStore.facilities[tower.facility].colorHex, 200);
@@ -415,12 +528,44 @@ export class BattleRenderer {
         g.ellipse(p.x, p.y, r * 0.94, r * 0.65);
         g.stroke();
 
+        if(tower.rally){
+          const flag=(point:Point2D,color:Color)=>{
+            const dest=this.mapToScreen(point.x,point.y);
+            const x=dest.x+13,y=dest.y+3;
+            g.strokeColor=new Color(65,37,19,255);g.lineWidth=5;
+            g.moveTo(x,y);g.lineTo(x,y+51);g.stroke();
+            g.strokeColor=new Color(255,220,125,255);g.lineWidth=2;
+            g.moveTo(x,y);g.lineTo(x,y+51);g.stroke();
+            g.fillColor=color;
+            g.moveTo(x,y+49);g.lineTo(x+26,y+46);g.lineTo(x+20,y+37);
+            g.lineTo(x+26,y+30);g.lineTo(x,y+33);g.close();g.fill();g.stroke();
+            g.fillColor=new Color(255,228,122,255);g.circle(x,y+52,3);g.fill();
+          };
+          flag(tower.rally,new Color(16,118,243,255));
+          if(tower.second&&tower.squad?.some(m=>m.group===1)&&
+             (tower.second.x!==tower.rally.x||tower.second.y!==tower.rally.y))
+            flag(tower.second,new Color(171,78,255,255));
+        }
         if (isSelected) {
           const range = this.getTowerRange(state, tower);
           if (range > 0) {
             g.lineWidth = 2;
             g.strokeColor = new Color(255, 230, 100, 130);
-            g.circle(p.x, p.y, range * this.mapScale);
+            const origin=tower.guard?this.mapToScreen(tower.guard.x,tower.guard.y):p;
+            g.circle(origin.x, origin.y, range * this.mapScale);
+            if(tower.rally){
+              g.stroke();
+              const flag=inputMode.type==='rally'&&inputMode.group?tower.second!:tower.rally;
+              const dest=this.mapToScreen(flag.x,flag.y);
+              g.strokeColor=new Color(99,255,185,230);
+              g.moveTo(p.x,p.y);g.lineTo(dest.x,dest.y);g.stroke();
+              g.circle(dest.x,dest.y,10);g.stroke();
+              if(inputMode.type==='rally'){
+                g.fillColor=new Color(69,242,141,37);
+                g.circle(p.x,p.y,state.towerStats(tower).deployment*this.mapScale);g.fill();
+                g.lineWidth=3;g.circle(p.x,p.y,state.towerStats(tower).deployment*this.mapScale);
+              }
+            }
             g.stroke();
           }
         }
@@ -481,10 +626,10 @@ export class BattleRenderer {
       );
     }
     if (tower.facility === 'prism') {
-      return ConfigStore.balance.prism.attackRange;
+      return state.towerStats(tower).range;
     }
     if (tower.facility === 'matrix') {
-      return ConfigStore.elements[state.activeElement].range;
+      return state.towerStats(tower).range;
     }
     return 0;
   }
@@ -562,11 +707,34 @@ export class BattleRenderer {
       g.fill();
     }
 
-    for (const proj of state.projectiles) {
-      const pp = this.mapToScreen(proj.x, proj.y);
-      g.fillColor = hexToColor(proj.colorHex, 255);
-      g.circle(pp.x, pp.y, proj.kind === 'cannon' ? 6.5 : 4.5);
-      g.fill();
+    this.drawShots(state);
+  }
+
+  private drawShots(state:GameState){
+    const g=this.shotGfx;
+    g.clear();
+    const trail=(x:number,y:number,tx:number,ty:number,color:string,size:number)=>{
+      g.lineWidth=size*1.55;g.strokeColor=hexToColor(color,100);
+      g.moveTo(x,y);g.lineTo(tx,ty);g.stroke();
+      g.lineWidth=size*.55;g.strokeColor=hexToColor(color,255);
+      g.moveTo(x,y);g.lineTo(tx,ty);g.stroke();
+      g.fillColor=hexToColor(color,148);g.circle(tx,ty,size*1.45);g.fill();
+      g.fillColor=new Color(255,255,232,255);g.circle(tx,ty,size*.69);g.fill();
+    };
+    for(const f of state.flights){
+      const a=this.mapToScreen(f.from.x,f.from.y),b=this.mapToScreen(f.to.x,f.to.y-13);
+      const u=f.age/f.duration, v=f.beam?0:Math.max(0,u-.23);
+      const y=(s:number)=>a.y+(b.y-a.y)*s+4*f.arc*s*(1-s)*this.mapScale;
+      trail(a.x+(b.x-a.x)*v,y(v),a.x+(b.x-a.x)*u,y(u),f.color,f.beam?5:4);
+      if(u<.4){
+        g.strokeColor=hexToColor(f.color,210);g.lineWidth=2;
+        g.circle(a.x,a.y,4+u*17);g.stroke();
+      }
+    }
+    for(const p of state.projectiles){
+      const a=this.mapToScreen(p.x,p.y-15),b=this.mapToScreen(p.targetX,p.targetY-15);
+      const dx=b.x-a.x,dy=b.y-a.y,k=15/Math.max(1,Math.hypot(dx,dy));
+      trail(a.x-dx*k,a.y-dy*k,a.x,a.y,p.colorHex,p.kind==='cannon'?6:4);
     }
   }
 
@@ -636,10 +804,10 @@ export class BattleRenderer {
     return { root, spriteNode, sprite, driver, hpBg, badgeLabel };
   }
 
-  private playHeroPose(view: UnitView, action: string, facing: boolean, dt: number, position: Point2D): void {
+  private playHeroPose(view: UnitView, action: string, facing: boolean, dt: number, position: Point2D, moving = false, castTime = 0): void {
     const rig = view.rig;
-    const useRig = Boolean(rig) && (action === 'idle' || action === 'move' || action === 'attack');
-    rig?.animate(useRig, action === 'move', facing, dt, position, action === 'attack');
+    const useRig = Boolean(rig) && (action === 'idle' || action === 'move' || action === 'attack' || action === 'cast');
+    rig?.animate(useRig, moving || action === 'move', facing, dt, position, action === 'attack', castTime);
     view.spriteNode.active = !useRig;
     if (!useRig) view.driver.play(action, facing, dt, position);
   }
@@ -671,7 +839,8 @@ export class BattleRenderer {
       : cmd.moving && cmd.animState !== 'cast'
         ? 'move'
         : cmd.animState;
-    this.playHeroPose(this.commanderView, action, cmd.facingRight, dt, pos);
+    this.playHeroPose(this.commanderView, action, cmd.facingRight, dt, pos,
+      !downed && cmd.moving, action === 'cast' ? cmd.animTimer : 0);
     this.commanderView.sprite.color = downed
       ? new Color(130, 130, 145, 140)
       : Color.WHITE;
@@ -691,7 +860,7 @@ export class BattleRenderer {
       this.commanderView.badgeLabel.string = `复活 ${Math.ceil(cmd.respawnTimer)}s`;
       this.commanderView.badgeLabel.color = new Color(255, 130, 130, 255);
     } else {
-      this.commanderView.badgeLabel.string = `Lv.${cmd.level} 统领·${ConfigStore.getHero(cmd.heroId).title}`;
+      this.commanderView.badgeLabel.string = '';
       this.commanderView.badgeLabel.color = new Color(255, 230, 110, 255);
     }
   }
@@ -738,11 +907,16 @@ export class BattleRenderer {
         this.towerViews.set(tower.slotId, view);
       }
 
-      const pos = this.mapToScreen(tower.x, tower.y);
+      const base=this.mapToScreen(tower.x,tower.y);
+      const pos=tower.guard&&tower.heroId?this.mapToScreen(tower.guard.x,tower.guard.y):base;
+      view.badgeLabel.node.setPosition(base.x-pos.x,base.y-pos.y-34,0);
+      view.facilitySprite.node.setPosition(base.x-pos.x,30+base.y-pos.y,0);
+      view.root.getChildByName('GarrisonStand')?.setPosition(Math.abs(base.x-pos.x)+Math.abs(base.y-pos.y)<5?25:0,13,0);
+      view.facilitySprite.node.setScale(1+.07*(tower.level-1),1+.07*(tower.level-1),1);
       view.root.setPosition(pos.x, pos.y + 8, 0);
 
       const facilityId = tower.facility === 'matrix'
-        ? 'matrix-' + state.activeElement
+        ? 'matrix-' + (tower.element??state.activeElement)
         : tower.facility === 'superweapon'
           ? 'superweapon-' + state.activeSuperweapon
           : tower.facility;
@@ -783,7 +957,7 @@ export class BattleRenderer {
           view.badgeLabel.string = `复活 ${Math.ceil(tower.heroRespawnTimer ?? 0)}s`;
           view.badgeLabel.color = new Color(255, 130, 130, 255);
         } else {
-          view.badgeLabel.string = `Lv.${tower.heroLevel ?? 1} ${heroCfg.title} (塔Lv${tower.level})`;
+          view.badgeLabel.string = `兵营 Lv${tower.level}`;
           view.badgeLabel.color = new Color(170, 235, 255, 255);
         }
       } else if (tower.facility === 'prism') {
@@ -796,7 +970,7 @@ export class BattleRenderer {
         view.badgeLabel.string = `${roleTag} Lv${tower.level}`;
         view.badgeLabel.color = new Color(130, 245, 255, 255);
       } else if (tower.facility === 'matrix') {
-        const elCfg = ConfigStore.elements[state.activeElement];
+        const elCfg = ConfigStore.elements[tower.element??state.activeElement];
         const col = hexToColor(elCfg.colorHex);
         view.badgeLabel.string = `${elCfg.name} Lv${tower.level}`;
         view.badgeLabel.color = col;
@@ -841,15 +1015,20 @@ export class BattleRenderer {
 
       const pos = this.mapToScreen(ally.x, ally.y);
       view.root.setPosition(pos.x, pos.y, 0);
+      if(ally.slot){
+        const ring=this.floorGfx;
+        ring.strokeColor=new Color(79,245,236,245);ring.lineWidth=2;
+        ring.ellipse(pos.x,pos.y-6,10,4);ring.stroke();
+      }
       view.driver.play(ally.animState, ally.facingRight, dt, pos);
-      this.drawHpBar(
+      if(ally.hp>=ally.maxHp)view.hpBg.clear();else this.drawHpBar(
         view.hpBg,
         ally.hp / Math.max(1, ally.maxHp),
         new Color(70, 240, 150, 255),
         ally.kind === 'super_giant' ? 48 : 34,
       );
       view.badgeLabel.string =
-        ally.kind === 'super_giant'
+        ally.slot?'':ally.kind === 'super_giant'
           ? `超级巨人 ${Math.ceil(ally.lifeTimer)}s`
           : `友军 ${Math.ceil(ally.lifeTimer)}s`;
       view.badgeLabel.color = new Color(140, 255, 180, 255);
@@ -868,7 +1047,8 @@ export class BattleRenderer {
     for (const e of state.enemies) {
       let view = this.enemyViews.get(e.uid);
       if (!view) {
-        const clips = this.enemyClipsMap.get(e.configId) ?? {};
+        const spriteId=e.isBoss&&state.run?'forest-15':e.role===undefined?'':('forest-'+e.role);
+        const clips = this.enemyClipsMap.get(spriteId)??this.enemyClipsMap.get(e.configId) ?? {};
         view = this.createUnitView(
           `Enemy_${e.uid}`,
           clips,
@@ -881,7 +1061,7 @@ export class BattleRenderer {
 
       const pos = this.mapToScreen(e.x, e.y);
       view.root.setPosition(pos.x, pos.y, 0);
-      view.driver.play(e.animState, e.facingRight, dt, pos);
+      view.driver.play(e.animState, e.facingRight, e.freezeTimer > 0 && !e.dead ? 0 : dt, pos);
 
       if (e.freezeTimer > 0) {
         view.sprite.color = new Color(130, 225, 255, 255);
@@ -890,14 +1070,14 @@ export class BattleRenderer {
       } else if (e.darkMarkTimer > 0) {
         view.sprite.color = new Color(210, 155, 255, 255);
       } else {
-        view.sprite.color = Color.WHITE;
+        view.sprite.color = e.elite?new Color(255,195,86,255):e.isBoss?new Color(255,127,95,255):Color.WHITE;
       }
 
       if (e.dead) {
         view.hpBg.clear();
         view.badgeLabel.string = '';
       } else {
-        this.drawHpBar(
+        if(!e.isBoss&&!e.elite&&e.hp>=e.maxHp)view.hpBg.clear();else this.drawHpBar(
           view.hpBg,
           e.hp / Math.max(1, e.maxHp),
           e.isBoss
@@ -906,10 +1086,10 @@ export class BattleRenderer {
           e.isBoss ? 52 : 32,
         );
         const tags: string[] = [];
-        if (e.isBoss) tags.push('BOSS');
+        if (e.isBoss) tags.push('暴君');else if(e.elite)tags.push('★'+e.name);
         if (e.commanderMarkTimer > 0) tags.push('集火');
-        if (e.poisonStacks > 0) tags.push(`毒${e.poisonStacks}`);
-        if (e.hasteTimer > 0) tags.push('加速');
+        if ((e.isBoss||e.elite)&&e.poisonStacks > 0) tags.push(`毒${e.poisonStacks}`);
+        if ((e.isBoss||e.elite)&&e.hasteTimer > 0) tags.push('加速');
         view.badgeLabel.string = tags.join(' ');
         view.badgeLabel.color = e.isBoss
           ? new Color(255, 210, 80, 255)
