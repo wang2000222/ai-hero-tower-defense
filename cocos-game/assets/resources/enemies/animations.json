@@ -220,20 +220,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/shield-goblin/idle.png",
-              "ms": 230,
-              "offsetX": 5,
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/shield-goblin/attack.png",
-              "ms": 120,
-              "event": "impact",
-              "offsetX": -5
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 2,
+              "ms": 55
             },
             {
-              "sprite": "enemies/shield-goblin/idle.png",
-              "ms": 150
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 3,
+              "ms": 50,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-2.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -257,35 +283,112 @@
           "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/shield-goblin/hit.png",
-              "ms": 90
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/shield-goblin/down.png",
-              "ms": 350,
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 5,
+              "ms": 70,
               "event": "down"
             },
             {
-              "sprite": "enemies/shield-goblin/down.png",
-              "ms": 80,
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-2.png",
+              "cell": 7,
+              "ms": 90,
               "event": "animation_end"
             }
           ]
         },
         "move": {
           "loop": true,
+          "stride": 112,
           "frames": [
             {
-              "ms": 100,
-              "sprite": "enemies/shield-goblin/walk-1.png"
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "ms": 100,
-              "sprite": "enemies/shield-goblin/move.png"
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "ms": 100,
-              "sprite": "enemies/shield-goblin/walk-2.png"
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 2,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-2.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         }
@@ -313,20 +416,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/goblin-shaman/idle.png",
-              "ms": 310,
-              "offsetX": 5,
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/goblin-shaman/attack.png",
-              "ms": 120,
-              "event": "cast",
-              "offsetX": -5
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 2,
+              "ms": 55
             },
             {
-              "sprite": "enemies/goblin-shaman/idle.png",
-              "ms": 150
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 3,
+              "ms": 50,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-4.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -350,35 +479,112 @@
           "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/goblin-shaman/hit.png",
-              "ms": 90
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/goblin-shaman/down.png",
-              "ms": 350,
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 5,
+              "ms": 70,
               "event": "down"
             },
             {
-              "sprite": "enemies/goblin-shaman/down.png",
-              "ms": 80,
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-4.png",
+              "cell": 7,
+              "ms": 90,
               "event": "animation_end"
             }
           ]
         },
         "move": {
           "loop": true,
+          "stride": 96,
           "frames": [
             {
-              "ms": 100,
-              "sprite": "enemies/goblin-shaman/walk-1.png"
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "ms": 100,
-              "sprite": "enemies/goblin-shaman/move.png"
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "ms": 100,
-              "sprite": "enemies/goblin-shaman/walk-2.png"
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 2,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-4.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         }
@@ -406,20 +612,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/goblin-giant/idle.png",
-              "ms": 180,
-              "offsetX": 5,
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 0,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 1,
+              "ms": 80,
               "event": "windup"
             },
             {
-              "sprite": "enemies/goblin-giant/attack.png",
-              "ms": 210,
-              "event": "impact",
-              "offsetX": -5
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 2,
+              "ms": 75
             },
             {
-              "sprite": "enemies/goblin-giant/idle.png",
-              "ms": 310
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 3,
+              "ms": 55,
+              "event": "impact"
+            },
+            {
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 4,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 5,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 6,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-5.png",
+              "cell": 7,
+              "ms": 65
             }
           ]
         },
@@ -443,35 +675,152 @@
           "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/goblin-giant/hit.png",
-              "ms": 90
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 0,
+              "ms": 65
             },
             {
-              "sprite": "enemies/goblin-giant/down.png",
-              "ms": 650,
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 1,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 2,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 3,
+              "ms": 80
+            },
+            {
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 4,
+              "ms": 85
+            },
+            {
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 5,
+              "ms": 90,
               "event": "down"
             },
             {
-              "sprite": "enemies/goblin-giant/down.png",
-              "ms": 80,
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 6,
+              "ms": 95
+            },
+            {
+              "sprite": "enemies/forest/act-down-5.png",
+              "cell": 7,
+              "ms": 120,
               "event": "animation_end"
             }
           ]
         },
         "move": {
           "loop": true,
+          "stride": 132,
           "frames": [
             {
-              "ms": 100,
-              "sprite": "enemies/goblin-giant/walk-1.png"
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "ms": 100,
-              "sprite": "enemies/goblin-giant/move.png"
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "ms": 100,
-              "sprite": "enemies/goblin-giant/walk-2.png"
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 2,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 11,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 12,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 13,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 14,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 15,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 16,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 17,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 18,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-5.png",
+              "cell": 19,
+              "ms": 70
             }
           ]
         }
@@ -492,25 +841,67 @@
         },
         "move": {
           "loop": true,
+          "stride": 172,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-3.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         },
@@ -518,18 +909,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-3-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-3.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -549,17 +968,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-3.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-3.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -580,25 +1031,67 @@
         },
         "move": {
           "loop": true,
+          "stride": 238,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-6.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         },
@@ -606,18 +1099,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-6-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-6.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -637,17 +1158,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-6.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-6.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -668,25 +1221,67 @@
         },
         "move": {
           "loop": true,
+          "stride": 238,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-7.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         },
@@ -694,18 +1289,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-7-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-7.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -725,17 +1348,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-7.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-7.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -756,25 +1411,67 @@
         },
         "move": {
           "loop": true,
+          "stride": 132,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-8.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         },
@@ -782,18 +1479,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-8-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-8.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -813,17 +1538,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-8.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-8.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -844,25 +1601,67 @@
         },
         "move": {
           "loop": true,
+          "stride": 88,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-9.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         },
@@ -870,18 +1669,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-9-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-9.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -901,17 +1728,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-9.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-9.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -932,25 +1791,67 @@
         },
         "move": {
           "loop": true,
+          "stride": 161,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-10.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         },
@@ -958,18 +1859,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-10-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-10.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -989,17 +1918,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-10.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-10.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -1020,25 +1981,67 @@
         },
         "move": {
           "loop": true,
+          "stride": 199,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-11.png",
+              "cell": 11,
+              "ms": 70
             }
           ]
         },
@@ -1046,18 +2049,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-11-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-11.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -1077,17 +2108,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-11.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-11.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -1108,25 +2171,107 @@
         },
         "move": {
           "loop": true,
+          "stride": 128,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 11,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 12,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 13,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 14,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 15,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 16,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 17,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 18,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-12.png",
+              "cell": 19,
+              "ms": 70
             }
           ]
         },
@@ -1134,18 +2279,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 0,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 1,
+              "ms": 60,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-12-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 2,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 3,
+              "ms": 50,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 4,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 5,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 6,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-atk-12.png",
+              "cell": 7,
+              "ms": 55
             }
           ]
         },
@@ -1165,17 +2338,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 0,
+              "ms": 50
             },
             {
-              "sprite": "enemies/forest/forest-12.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 1,
+              "ms": 55
+            },
+            {
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 2,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 3,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 4,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 5,
+              "ms": 70,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 6,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-12.png",
+              "cell": 7,
+              "ms": 90,
+              "event": "animation_end"
             }
           ]
         }
@@ -1196,25 +2401,107 @@
         },
         "move": {
           "loop": true,
+          "stride": 137,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 11,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 12,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 13,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 14,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 15,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 16,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 17,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 18,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-13.png",
+              "cell": 19,
+              "ms": 70
             }
           ]
         },
@@ -1222,18 +2509,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 0,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 1,
+              "ms": 80,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-13-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 2,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 3,
+              "ms": 55,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 4,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 5,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 6,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-13.png",
+              "cell": 7,
+              "ms": 65
             }
           ]
         },
@@ -1253,17 +2568,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 0,
+              "ms": 65
             },
             {
-              "sprite": "enemies/forest/forest-13.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 1,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 2,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 3,
+              "ms": 80
+            },
+            {
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 4,
+              "ms": 85
+            },
+            {
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 5,
+              "ms": 90,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 6,
+              "ms": 95
+            },
+            {
+              "sprite": "enemies/forest/act-down-13.png",
+              "cell": 7,
+              "ms": 120,
+              "event": "animation_end"
             }
           ]
         }
@@ -1284,25 +2631,107 @@
         },
         "move": {
           "loop": true,
+          "stride": 130,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 11,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 12,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 13,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 14,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 15,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 16,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 17,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 18,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-14.png",
+              "cell": 19,
+              "ms": 70
             }
           ]
         },
@@ -1310,18 +2739,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 0,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 1,
+              "ms": 80,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-14-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 2,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 3,
+              "ms": 55,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 4,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 5,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 6,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-14.png",
+              "cell": 7,
+              "ms": 65
             }
           ]
         },
@@ -1341,17 +2798,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 0,
+              "ms": 65
             },
             {
-              "sprite": "enemies/forest/forest-14.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 1,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 2,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 3,
+              "ms": 80
+            },
+            {
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 4,
+              "ms": 85
+            },
+            {
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 5,
+              "ms": 90,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 6,
+              "ms": 95
+            },
+            {
+              "sprite": "enemies/forest/act-down-14.png",
+              "cell": 7,
+              "ms": 120,
+              "event": "animation_end"
             }
           ]
         }
@@ -1372,25 +2861,167 @@
         },
         "move": {
           "loop": true,
+          "stride": 122,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 115,
-              "rotationDeg": -4
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 0,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 115,
-              "offsetY": -8
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 1,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 115,
-              "rotationDeg": 4
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 2,
+              "ms": 70
             },
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 115
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 3,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 4,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 5,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 6,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 7,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 8,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 9,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 10,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 11,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 12,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 13,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 14,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 15,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 16,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 17,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 18,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 19,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 20,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 21,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 22,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 23,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 24,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 25,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 26,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 27,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 28,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 29,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 30,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/gait-15.png",
+              "cell": 31,
+              "ms": 70
             }
           ]
         },
@@ -1398,18 +3029,46 @@
           "loop": false,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 120,
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 0,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 1,
+              "ms": 80,
               "event": "windup"
             },
             {
-              "sprite": "enemies/forest/forest-15-strike.png",
-              "ms": 200,
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 2,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 3,
+              "ms": 55,
               "event": "impact"
             },
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 120
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 4,
+              "ms": 60
+            },
+            {
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 5,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 6,
+              "ms": 65
+            },
+            {
+              "sprite": "enemies/forest/act-atk-15.png",
+              "cell": 7,
+              "ms": 65
             }
           ]
         },
@@ -1429,17 +3088,49 @@
         },
         "down": {
           "loop": false,
+          "holdLastFrame": true,
           "frames": [
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 95,
-              "rotationDeg": 17
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 0,
+              "ms": 65
             },
             {
-              "sprite": "enemies/forest/forest-15.png",
-              "ms": 360,
-              "rotationDeg": 65,
-              "scaleY": 0.55
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 1,
+              "ms": 70
+            },
+            {
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 2,
+              "ms": 75
+            },
+            {
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 3,
+              "ms": 80
+            },
+            {
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 4,
+              "ms": 85
+            },
+            {
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 5,
+              "ms": 90,
+              "event": "down"
+            },
+            {
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 6,
+              "ms": 95
+            },
+            {
+              "sprite": "enemies/forest/act-down-15.png",
+              "cell": 7,
+              "ms": 120,
+              "event": "animation_end"
             }
           ]
         }
@@ -1463,22 +3154,7 @@
           "frames": [
             {
               "sprite": "enemies/forest/forest-16.png",
-              "ms": 115,
-              "rotationDeg": -4
-            },
-            {
-              "sprite": "enemies/forest/forest-16.png",
-              "ms": 115,
-              "offsetY": -8
-            },
-            {
-              "sprite": "enemies/forest/forest-16.png",
-              "ms": 115,
-              "rotationDeg": 4
-            },
-            {
-              "sprite": "enemies/forest/forest-16.png",
-              "ms": 115
+              "ms": 700
             }
           ]
         },

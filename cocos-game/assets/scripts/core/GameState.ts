@@ -1,3 +1,4 @@
+import { EnemyGrid } from './BattlePerformance';
 import { ConfigStore } from '../config/ConfigStore';
 import {
   AllyUnitInstance,
@@ -8,6 +9,7 @@ import {
   ElementType,
   EnemyId,
   EnemyInstance,
+  EnemyMoveState,
   FacilityType,
   GameSettings,
   HeroId,
@@ -15,6 +17,7 @@ import {
   LevelConfig,
   MapData,
   Point2D,
+  PrismNetworkMode,
   Projectile,
   SuperweaponType,
   TowerInstance,
@@ -23,6 +26,17 @@ import {
   ZoneEffect,
 } from '../config/GameTypes';
 import {
+  applySlowEffect,
+  compilePath,
+  knockbackAlongPath,
+  MOVEMENT_CONFIG,
+  pickFreeLateralOffset,
+  sampleWidePathAtDistance,
+  stepEnemyMovement,
+  teleportAlongPath,
+  tickSlowEffects,
+} from './EnemyMovementSystem';
+import {
   calculateDamage,
   calculateDamageDetailed,
   computeDisassembleGiantStats,
@@ -30,6 +44,7 @@ import {
   computePrismLinks,
   xpRequiredForLevel,
 } from './CombatRules';
+import { PrismNetworkConfig, PrismNetworkManager } from './PrismNetworkManager';
 import { clamp, clampToWalkable, dist, distToSegment, isPointWalkable } from './MathUtils';
 
 import { rank, Campaign, chapters, profile, Profile, roles, soldiers, population, skin, Spawn } from "./Campaign";
@@ -40,6 +55,13 @@ interface ScheduledSpawn extends Partial<Spawn> {
   enemy: EnemyId;
   wave: number;
 }
+
+// Rally destinations only change with team order, flag position or deployment radius.
+const posts=new WeakMap<AllyUnitInstance,{flag:Point2D;index:number;limit:number}>();
+const sourceNames:Record<FacilityType,string>={barracks:'兵营',prism:'光绫',matrix:'矩阵',superweapon:'超武'};
+// Reusable zero-GC scratch containers for EnemyMovementSystem hot loop
+const _spawnPt: Point2D = { x: 0, y: 0 };
+const _blockerBuf: { id: string; x: number; y: number; dead: boolean } = { id: '', x: 0, y: 0, dead: false };
 
 export class GameState {
   public readonly level: LevelConfig;
@@ -70,12 +92,12 @@ export class GameState {
   // Short-lived attacks are cleared between waves. Only stable simulation data is saved.
   public flights: Array<{
     from:Point2D; to:Point2D; age:number; duration:number; color:string;
-    arc:number; beam:boolean; impact:()=>void;
+    arc:number; beam:boolean; source:string; impact:()=>void;
   }>=[];
   private launch(origin:Point2D,to:Point2D,color:string,impact:()=>void,speed=670,arc=14,beam=false,lift=28){
     const from={x:origin.x,y:origin.y-lift};
     const duration=clamp(dist(from.x,from.y,to.x,to.y)/speed,.12,.85);
-    this.flights.push({from,to,age:0,duration,color,arc,beam,impact});
+    this.flights.push({from,to,age:0,duration,color,arc,beam,impact,source:this.source});
   }
 
   private advanceFlights(dt:number){
@@ -84,7 +106,9 @@ export class GameState {
     for(const f of active){
       f.age+=dt;
       if(f.age<f.duration){this.flights.push(f);continue;}
+      this.source=f.source;
       f.impact();
+      this.source='其他';
       this.vfxQueue.push({type:'ring_burst',x:f.to.x,y:f.to.y,radius:f.beam?24:16,colorHex:f.color});
     }
   }
@@ -109,6 +133,7 @@ export class GameState {
   private cue(key:string,priority=1){
     if(this.soundOn)this.vfxQueue.push({type:'sound',key,priority});
   }
+  private readonly grid=new EnemyGrid();
   public run?: Campaign;
   public progress=profile();
   public persist:(p:Profile)=>void=()=>{};
@@ -117,20 +142,49 @@ export class GameState {
   private wounded=false;
   private pending:Spawn[]=[];
 
+  private remainder = 0;
+  public combatSeconds = 0;
+  public damage = { normal: 0, bypass: 0 };
+  public outputBySource:Record<string,number>={};
+  private source='其他';
+  public combo = 0;
+  public bestCombo = 0;
+  private lastKillAt = -10;
+
   private checkpoint(){
     const r=this.run!;
     if(r.endless&&r.mode!=='done'){
-      const {progress,persist,level,mapData,balance,vfxQueue,run,rng,flights,...data}=this;
-      progress.checkpoint=JSON.stringify({data,run:r});
+      const {progress,persist,level,mapData,balance,vfxQueue,run,rng,flights,grid,prismNetwork,...data}=this;
+      progress.checkpoint=JSON.stringify({version:1,data,run:r});
     }
     this.persist(this.progress);
   }
 
+  static readCheckpoint(snapshot:string){
+    const {version=1,data,run}=JSON.parse(snapshot);
+    if(version!==1 || !run?.endless || run.stage!==15 || run.difficulty!==3 ||
+       !['ready','supply','draft'].includes(run.mode) || !Number.isInteger(run.next) ||
+       run.next!==run.completed+1 || !ConfigStore.heroIds.includes(data?.commander?.heroId) ||
+       !Number.isFinite(data.gold) || !Number.isFinite(data.elapsedTime) || ![1,2,3].includes(data.settings?.speedMultiplier) ||
+       (run.upgrades!==undefined&&(!Array.isArray(run.upgrades)||run.upgrades.length!==3||
+        run.upgrades.some((v:number)=>!Number.isInteger(v)||v<0||v>8)))||
+       (run.purchases!==undefined&&(!Number.isInteger(run.purchases)||run.purchases<0||run.purchases>3))||
+       !['towers','allies','enemies','spawnQueue','pending','projectiles'].every(k=>Array.isArray(data[k])) ||
+       !['active','choices','relics','techCd','blocked','seen','used','built','refreshed'].every(k=>Array.isArray(run[k])) ||
+       Object.keys(data).some(k=>k in GameState.prototype || ['run','progress','persist','rng','mapData','level','balance','grid','prismNetwork'].includes(k)) ||
+       Object.keys(run).some(k=>k in Campaign.prototype)) throw Error('无尽存档格式错误');
+    return {data,run};
+  }
+
   public resume(snapshot:string){
-    const {data,run}=JSON.parse(snapshot);
+    const {data,run}=GameState.readCheckpoint(snapshot);
     if(!run.endless||run.stage!==15||!this.run?.endless)throw Error('无尽存档不匹配');
-    Object.assign(this,data);
+    Object.assign(this,data,{totalWaves:Infinity,remainder:0,fatigueAt:Infinity});
     Object.assign(this.run,run,{total:Infinity});
+    this.run.bonuses={};
+    this.run.refreshSets();
+    this.prismNetwork.reset();
+    this.refreshPrismLinks();
   }
 
   private openDraft(){
@@ -184,6 +238,7 @@ export class GameState {
       }
       r.used.push(id);
     }
+    r.refreshSets();
     this.refreshPrismLinks();this.schedule();
   }
   public redraw(){
@@ -213,21 +268,95 @@ export class GameState {
     const r=this.run!;
     if(r.has(107))this.gold+=Math.min(60,Math.floor(this.gold/10));
     if(r.has(9))this.gold+=20;
-    this.waveKills=0;this.charged=false;
+    this.gold+=r.bonuses.经济||0;
+    this.waveKills=0;this.charged=false;this.fatigueAt=Infinity;
     if(r.has(222)&&!this.allies.some(a=>a.name==='副官'))this.companion('副官');
     if(r.has(211))for(const t of this.towers)if(t.squad&&!this.allies.some(a=>a.name==='禁卫'+t.slotId))this.companion('禁卫'+t.slotId);
     r.mode='ready';
     this.readyAt=this.elapsedTime+(r.endless?(r.slot===1&&r.completed?20:r.slot===6?15:8):[12,9,6][r.difficulty]);
-    this.spawnQueue=r.wave().map((a,i)=>({...a,spawnTime:this.readyAt+a.time,enemy:skin(a.role),
-      lane:this.mapData.enemyRoutes.center&&(a.boss||i%3===2)?'center':a.right&&r.stage>3?'right':'left',wave:r.next,hpScale:1}));
+    const allLanes:LaneId[]=['left','right','center','west','east','north'];
+    const activeLanes=allLanes.filter(k=>{
+      const p=this.mapData.enemyRoutes[k];
+      return !!p&&(k==='left'||p!==this.mapData.enemyRoutes.left);
+    });
+    const laneCount=Math.max(1,activeLanes.length);
+    const squadSize=laneCount>=5?3:laneCount>=3?4:5;
+    const lastSpawnByLane = new Map<LaneId, number>();
+    const jMin = MOVEMENT_CONFIG.spawnDelayJitterMin;
+    const jSpan = MOVEMENT_CONFIG.spawnDelayJitterMax - jMin;
+    this.spawnQueue=r.wave().map((a,i)=>{
+      const chosenLane:LaneId=a.lane&&this.mapData.enemyRoutes[a.lane]
+        ?a.lane
+        :a.boss&&this.mapData.enemyRoutes.center
+          ?'center'
+          :activeLanes[(Math.floor(i/squadSize)+r.next+(a.right?1:0)+(a.elite?2:0))%laneCount];
+      let spawnTime = this.readyAt + a.time;
+      // 密集刷怪时自动注入 0.10~0.28s 随机时间微扰，形成自然散开的大军压境感（不改变战斗主 RNG）
+      const prevT = lastSpawnByLane.get(chosenLane);
+      if (prevT !== undefined && spawnTime - prevT < 0.42 && !a.boss) {
+        spawnTime += jMin + this.nextSpawnRand() * jSpan;
+      }
+      lastSpawnByLane.set(chosenLane, spawnTime);
+      return {...a,spawnTime,enemy:skin(a.role),lane:chosenLane,wave:r.next,hpScale:a.hpMult??1};
+    }).sort((x, y) => x.spawnTime - y.spawnTime);
     r.eventAt=this.readyAt+6;r.pulseAt=this.readyAt+10;
+    this.updateWaveWarnings();
     this.checkpoint();
   }
-  public startEarly(){
-    if(this.run?.mode!=='ready')return;
-    const skip=this.readyAt-this.elapsedTime;
-    this.spawnQueue.forEach(s=>s.spawnTime-=skip);
-    this.run.eventAt-=skip;this.run.pulseAt-=skip;this.readyAt=this.elapsedTime;
+  public purchaseUpgrade(i:number){
+    const r=this.run;
+    if(!r?.endless||r.mode!=='supply'||!Number.isInteger(i)||i<0||i>2||
+       r.upgrades[i]>=8||r.purchases>=3||this.gold<r.workshopCost(i))return false;
+    this.gold-=r.workshopCost(i);
+    r.upgrades[i]++;r.purchases++;
+    this.checkpoint();
+    return true;
+  }
+
+  public trainArmy(){
+    const a=this.run;
+    if(!a?.endless||!['ready','fight','supply'].includes(a.mode)||a.trained>=10||a.bought||this.gold<100)return false;
+    this.gold-=100;a.trained++;a.bought=true;
+    if(a.mode==='supply')this.checkpoint();
+    return true;
+  }
+  public previewEarlyBonus(): number {
+    if (this.run?.mode !== 'ready') return 0;
+    const skip = Math.max(0, this.readyAt - this.elapsedTime);
+    return skip >= 0.5 ? Math.min(25, Math.max(5, Math.ceil(skip * 2))) : 0;
+  }
+
+  public startEarly(): number {
+    if (this.run?.mode !== 'ready') return 0;
+    const skip = Math.max(0, this.readyAt - this.elapsedTime);
+    const bonus = this.previewEarlyBonus();
+    this.spawnQueue.forEach(s => s.spawnTime -= skip);
+    this.run.eventAt -= skip;
+    this.run.pulseAt -= skip;
+    this.readyAt = this.elapsedTime;
+    this.run.mode = 'fight';
+    if (bonus > 0) {
+      this.gold += bonus;
+    }
+    // Emit horn / flag call pulse at each distinct active lane spawn origin
+    const lanesSeen = new Set<LaneId>();
+    for (const s of this.spawnQueue) {
+      if (lanesSeen.has(s.lane)) continue;
+      lanesSeen.add(s.lane);
+      const route = this.mapData.enemyRoutes[s.lane];
+      if (route && route.length >= 2) {
+        const [x0, y0] = route[0];
+        const [x1, y1] = route[Math.min(3, route.length - 1)];
+        const len = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+        this.vfxQueue.push({
+          type: 'wave_call',
+          x: Math.min(990, Math.max(62, x0 + ((x1 - x0) / len) * 68)),
+          y: Math.min(1340, Math.max(96, y0 + ((y1 - y0) / len) * 68)),
+        });
+      }
+    }
+    this.updateWaveWarnings();
+    return bonus;
   }
   private finishWave(){
     const r=this.run!;
@@ -243,7 +372,7 @@ export class GameState {
     if(r.boss)r.active=r.active.filter(x=>x!==35);
     r.next++;r.prepare();
     this.enemies=[];this.projectiles=[];this.flights=[];this.waveWarnings=[];
-    if(supply){r.mode='supply';r.bought=false;}
+    if(supply){r.mode='supply';r.bought=false;r.purchases=0;}
     else if(draft)this.openDraft();
     else {this.schedule();return;}
     this.checkpoint();
@@ -256,16 +385,19 @@ export class GameState {
     const atk=r.endless?1+.1*n:[1,1.1,1.2,1.35,1.5][segment]*[1,1.25,1.5][d];
     const i=r.serial++;
     const role=a.role;
+    const discovered=this.progress.discovered??=[];
+    const species=a.boss?15:role;
+    if(!discovered.includes(species))discovered.push(species);
     e.role=role;e.elite=a.elite;e.isBoss=!!a.boss;e.summoned=a.extra;
     e.name=a.boss?'哥布林暴君':a.elite?chapters[role][1].split('·')[0]:roles[role];
     if(r.war(33)&&i<6)e.link=Math.floor(i/3);
     const giant=r.war(25)&&i%10===3;
     const health=a.boss?13500*(r.endless?1+.30*n+.015*n*n:[1,1.6,2.4][d]):
       a.elite?(550+65*r.stage)*(r.endless?1+.2*n:[1,1.4,1.9][d])*(r.war(7)?1.3:1)*(r.war(27)?.7:1):
-      [55,39,155,62,92,480,58,135,56,95,65,62,150,320,180,13500,150][role]*hp*(r.war(0)?1.2:1)*(giant?2:1);
+      [55,39,155,62,92,480,58,135,56,95,65,62,150,320,180,13500,150][role]*hp*(r.war(0)?1.2:1)*(giant?2:1)*(a.hpMult??1);
     e.hp=e.maxHp=Math.round(health);
     e.baseAttack=Math.round((a.boss?60:a.elite?28:role===5?24:9)*(a.boss&&r.endless?1+.08*n:atk)*(r.war(2)?1.15:1)*(giant?1.3:1));
-    e.baseSpeed=(a.boss?29:role===7?150:e.baseSpeed)*(r.endless?Math.min(1.2,1+.025*n):[1,1.08,1.15][d])*(r.war(1)?1.1:1);
+    e.baseSpeed=(this.level.daily!==undefined&&this.level.daily%3===2?1.12:1)*(a.boss?29:role===7?150:e.baseSpeed)*(r.endless?Math.min(1.2,1+.025*n):[1,1.08,1.15][d])*(r.war(1)?1.1:1);
     e.baseDamage=a.boss?10:a.elite?3:[2,5,13,14].includes(role)?2:1;
     e.renderScale*=a.boss?1.55:a.elite||giant?1.3:.83;
     if(role===16){e.baseSpeed=0;const lane=this.mapData.enemyRoutes[e.lane]!;
@@ -280,11 +412,21 @@ export class GameState {
       r.bounty%=r.regular;
     }
     if(r.war(13)&&i%4===0)e.hp+=Math.round(e.maxHp*.2);
-    if(a.boss||a.elite)this.vfxQueue.push({type:'floating_text',x:e.x,y:e.y+75,text:e.name+' 登场',colorHex:'#FFCD62',important:true});
+    if(a.boss||a.elite){
+      this.vfxQueue.push({type:'floating_text',x:e.x,y:e.y+75,text:e.name+' 登场',colorHex:'#FFCD62',important:true});
+      this.vfxQueue.push({type:'boss_enter',name:e.name,x:e.x,y:e.y,isBoss:!!a.boss});
+    }
   }
 
   private aura(e:EnemyInstance,range:number,color:string,label:string){
     this.vfxQueue.push({type:'ring_burst',x:e.x,y:e.y,radius:range,colorHex:color,label});
+  }
+  private lastOccupied=0;
+  private fatigueAt=Infinity;
+  // Latch fatigue through cleanup so a single kill cannot restart a healing loop.
+  public get enemyRecovery(){
+    if(!this.run?.endless||this.run.mode!=='fight'||this.spawnQueue.length||this.pending.length)return 1;
+    return clamp(1-(this.elapsedTime-this.fatigueAt)/30,0,1);
   }
   private enemyAction(e:EnemyInstance){
     const r=this.run!,role=e.role!;
@@ -300,7 +442,7 @@ export class GameState {
       return;
     }
     if(r.war(8)&&e.freezeTimer>0)e.freezeTimer=Math.max(0,e.freezeTimer-this.frameStep*.1765);
-    if(r.war(9)&&this.elapsedTime-(e.lastHit??this.elapsedTime)>3)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.01*this.frameStep);
+    if(r.war(9)&&this.elapsedTime-(e.lastHit??this.elapsedTime)>3)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.01*this.frameStep*this.enemyRecovery);
     if(r.war(10)&&!e.frenzy&&e.hp<.3*e.maxHp){e.frenzy=true;e.baseSpeed*=1.2;}
     if(e.freezeTimer>0)return;
     if((e.isBoss||e.elite)&&this.elapsedTime>=e.skillAt!-1.25&&e.warnAt!==e.skillAt){
@@ -323,11 +465,12 @@ export class GameState {
     if((phase||e.elite)&&r.war(35)&&(r.boss||r.next===r.total)&&!e.revived){
       e.revived=true;e.skillAt=this.elapsedTime+2;
     }
-    if(!e.summoned&&e.elite&&role===1)for(let j=0;j<3;j++)this.pending.push({time:0,role:1,right:e.lane==='right',extra:true});
+    if(!e.summoned&&e.elite&&role===1)for(let j=0;j<3;j++)this.pending.push({time:0,role:1,right:e.lane==='right',lane:e.lane,extra:true});
     if(role===9||role===13||e.elite&&role===2){
-      for(const a of this.enemies)if(!a.dead&&!a.isBoss&&(role!==13||a===e)&&dist(a.x,a.y,e.x,e.y)<165)
-        a.hp=Math.min(a.maxHp,a.hp+Math.ceil(a.maxHp*.1));
-      this.aura(e,165,'#66E5A5','恢复');
+      const recovery=this.enemyRecovery;
+      if(recovery>0)for(const a of this.enemies)if(!a.dead&&!a.isBoss&&(role!==13||a===e)&&dist(a.x,a.y,e.x,e.y)<165)
+        a.hp=Math.min(a.maxHp,a.hp+Math.ceil(a.maxHp*.1*recovery));
+      if(recovery>0)this.aura(e,165,'#66E5A5','恢复');
     }
     if([6,7,11].includes(role)||e.elite&&role===0){
       for(const a of this.enemies)if(a===e||e.elite&&dist(a.x,a.y,e.x,e.y)<160){a.hasteTimer=2;a.hasteBonus=.4;}
@@ -369,6 +512,10 @@ export class GameState {
     }
   }
   public castTech(index:number,p:Point2D){
+    this.source='科技';
+    try{return this.useTech(index,p);}finally{this.source='其他';}
+  }
+  private useTech(index:number,p:Point2D){
     const r=this.run;
     if(!r||!this.progress.tech[index]||r.techCd[index]>0||r.mode!=='fight')return false;
     const n=(i:number)=>rank(this.progress,index,i);
@@ -403,12 +550,12 @@ export class GameState {
           if(e.dead)continue;
           const distance=dist(e.x,e.y,p.x,p.y);
           if(distance<=radius){
-            if(n(3)){e.burnTimer=Math.max(e.burnTimer,n(3)+2*n(5));e.burnDps=Math.max(e.burnDps,36);}
-            this.applyDamageToEnemy(e,damage,true);
-          }else if(n(4)&&distance<=radius*1.6)this.applyDamageToEnemy(e,damage*n(4)*.1,true);
+            if(n(3)){e.burnTimer=Math.max(e.burnTimer,n(3)+2*n(5));e.burnDps=Math.max(e.burnDps,36);e.burnElement='fire';}
+            this.applyDamageToEnemy(e,damage,true,true,{attackElement:'fire'});
+          }else if(n(4)&&distance<=radius*1.6)this.applyDamageToEnemy(e,damage*n(4)*.1,true,true,{attackElement:'fire'});
         }
-        for(const a of targets.slice(0,n(7)))this.blast(a,radius*.7,damage*.6);
-        for(const a of targets.slice(0,n(6)*2+n(9)*6+(r.has(224)?8:0)))this.blast(a,55,85);
+        for(const a of targets.slice(0,n(7)))this.blast(a,radius*.7,damage*.6,'#FF9B50','fire');
+        for(const a of targets.slice(0,n(6)*2+n(9)*6+(r.has(224)?8:0)))this.blast(a,55,85,'#FF9B50','fire');
       },780,28,false,0);
     }else{
       const hits=[targets[0]];
@@ -426,26 +573,26 @@ export class GameState {
           jump(i+1,e);
           if(e.dead)return;
 
-        if(r.has(133)||n(9)){e.burnTimer=4;e.burnDps=36;}
+        if(r.has(133)||n(9)){e.burnTimer=4;e.burnDps=36;e.burnElement='fire';}
         if(!e.isBoss)e.freezeTimer=Math.max(e.freezeTimer,n(3)*.4);
         e.darkMarkTimer=Math.max(e.darkMarkTimer,n(5));
-        this.applyDamageToEnemy(e,220*(1+n(1)*.15),true);
-        if(e.dead&&n(7))this.blast(e,85,n(7)*30,'#77BFFF');
+        this.applyDamageToEnemy(e,220*(1+n(1)*.15),true,true,{attackElement:'electric'});
+        if(e.dead&&n(7))this.blast(e,85,n(7)*30,'#77BFFF','electric');
         },1450,0,true,0);
       };
       const sky={x:p.x,y:Math.max(0,p.y-300)};
       jump(0,sky);
       if(r.has(225)||n(10))for(const a of targets)this.launch({x:a.x,y:a.y-165},a,'#8AEAFF',()=>{
-        if(!a.dead)this.applyDamageToEnemy(a,120,true,false);
+        if(!a.dead)this.applyDamageToEnemy(a,120,true,false,{attackElement:'electric'});
       },1200,0,true,0);
     }
     return true;
   }
-  private blast(p:Point2D,radius:number,damage:number,color='#FF9B50'){
+  private blast(p:Point2D,radius:number,damage:number,color='#FF9B50',attackElement?:ElementType|'prism'){
     if(this.chainDepth>=3)return;
     this.chainDepth++;
     this.vfxQueue.push({type:'ring_burst',x:p.x,y:p.y,radius,colorHex:color});
-    for(const a of this.enemies)if(!a.dead&&dist(a.x,a.y,p.x,p.y)<=radius)this.applyDamageToEnemy(a,damage,true,false);
+    for(const a of this.enemies)if(!a.dead&&dist(a.x,a.y,p.x,p.y)<=radius)this.applyDamageToEnemy(a,damage,true,false,{attackElement});
     this.chainDepth--;
   }
   private companion(name:string){
@@ -465,7 +612,7 @@ export class GameState {
         used.add(a.uid);max--;
         this.launch(from,a,'#72E6FF',()=>{
           if(a.dead)return;
-          this.applyDamageToEnemy(a,dmg*(depth?.2:.45),true);
+          this.applyDamageToEnemy(a,dmg*(depth?.2:.45),true,true,{attackElement:'prism'});
           this.vfxQueue.push({type:'chain_lightning',points:[{x:from.x,y:from.y},{x:a.x,y:a.y}],colorHex:'#72E6FF'});
           if(!depth&&r?.has(200))bounce(a,2,1);
         },1060,0,true,0);
@@ -473,20 +620,20 @@ export class GameState {
     };
     if(branches)bounce(e,branches,0);
     t.shots=(t.shots||0)+1;
-    if(r?.has(117)&&t.shots%3===0)this.applyDamageToEnemy(e,dmg,true);
+    if(r?.has(117)&&t.shots%3===0)this.applyDamageToEnemy(e,dmg,true,true,{attackElement:'prism'});
     if(r?.has(116)){
       const ux=e.x-t.x,uy=e.y-t.y;
       let hits=0;
       for(const a of this.enemies)if(!a.dead&&a!==e&&(a.x-t.x)*ux+(a.y-t.y)*uy>0&&
         distToSegment(a.x,a.y,t.x,t.y,t.x+ux*1.6,t.y+uy*1.6)<38){
-        this.applyDamageToEnemy(a,dmg*.65,true,false);if(++hits>=3)break;
+        this.applyDamageToEnemy(a,dmg*.65,true,false,{attackElement:'prism'});if(++hits>=3)break;
       }
     }
     const sweep=r?.has(204)&&t.shots%6===0;
     if(sweep||t.level>=3||r?.has(102)){
       const center=sweep?t:e, radius=sweep?this.towerStats(t).range:65;
       this.vfxQueue.push({type:'ring_burst',x:center.x,y:center.y,radius,colorHex:'#65DBFF'});
-      for(const a of this.enemies)if(a!==e&&!a.dead&&dist(a.x,a.y,center.x,center.y)<=radius)this.applyDamageToEnemy(a,dmg*(sweep?1:r?.has(102)?.5:.3),true);
+      for(const a of this.enemies)if(a!==e&&!a.dead&&dist(a.x,a.y,center.x,center.y)<=radius)this.applyDamageToEnemy(a,dmg*(sweep?1:r?.has(102)?.5:.3),true,true,{attackElement:'prism'});
     }
   }
 
@@ -509,7 +656,10 @@ export class GameState {
     this.level = level;
     this.mapData = mapData;
     this.balance = options?.balance ?? ConfigStore.balance;
-    this.rng = options?.rng ?? Math.random;
+    const dailySeed=level.daily===undefined?undefined:Math.imul(level.daily,2654435761)>>>0;
+    let random=dailySeed??0;
+    this.rng = dailySeed===undefined?(options?.rng??Math.random):
+      ()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
     this.settings = {
       screenShake: options?.settings?.screenShake ?? true,
       strongFlash: options?.settings?.strongFlash ?? true,
@@ -564,25 +714,38 @@ export class GameState {
     };
 
     if(level.stage){
-      this.run=new Campaign(level,options?.seed??Math.floor(Math.random()*0xffffffff));
+      this.run=new Campaign(level,dailySeed??options?.seed??Math.floor(Math.random()*0xffffffff));
+      this.spawnJitterSeed = (this.run.seed ^ 0x51f2a9c3) >>> 0;
       this.totalWaves=this.run.total;
       this.progress=options?.profile??profile();
       this.persist=options?.save??this.persist;
       this.rng=()=>this.run!.rand();
       if(options?.resume)this.resume(options.resume);
       else {this.run.prepare();this.openDraft();this.checkpoint();}
-    }else this.buildSpawnSchedule();
+    }else {
+      if (options?.seed !== undefined) this.spawnJitterSeed = (options.seed ^ 0x51f2a9c3) >>> 0;
+      this.buildSpawnSchedule();
+    }
+  }
+
+  private spawnJitterSeed = 0x51f2a9c3;
+  private nextSpawnRand(): number {
+    this.spawnJitterSeed = (Math.imul(this.spawnJitterSeed, 1664525) + 1013904223) >>> 0;
+    return this.spawnJitterSeed / 4294967296;
   }
 
   private buildSpawnSchedule(): void {
     let waveStart = this.balance.wave.firstWaveDelay;
     const waveGap = this.balance.wave.waveGapSeconds;
+    const jMin = MOVEMENT_CONFIG.spawnDelayJitterMin;
+    const jSpan = MOVEMENT_CONFIG.spawnDelayJitterMax - jMin;
 
     for (const waveDef of this.level.waves) {
       let maxGroupEnd = 0;
       for (const grp of waveDef.groups) {
         for (let i = 0; i < grp.count; i++) {
-          const offset = grp.at + i * grp.interval;
+          const jitter = i > 0 && grp.interval < 0.55 ? jMin + this.nextSpawnRand() * jSpan : 0;
+          const offset = grp.at + i * grp.interval + jitter;
           if (offset > maxGroupEnd) {
             maxGroupEnd = offset;
           }
@@ -709,9 +872,6 @@ export class GameState {
       ? ConfigStore.getHero(assignedHero).garrisonStats
       : undefined;
 
-    const existingPrisms = this.towers.filter((t) => t.facility === 'prism');
-    const isPrismMain = facility === 'prism' && existingPrisms.length === 0;
-
     const tower: TowerInstance = {
       slotId: slot.id,
       x: slot.x,
@@ -742,7 +902,10 @@ export class GameState {
       heroCritDamage: heroStats?.critDamage,
       heroRange: heroStats?.range,
       heroRespawnTimer: heroStats ? 0 : undefined,
-      isPrismMain,
+      isPrismMain: false,
+      prismRole: facility === 'prism' ? 'idle' : undefined,
+      prismNetworkSize: facility === 'prism' ? 1 : undefined,
+      prismActiveCount: 0,
       linkedFeeders: [],
       prismMultiplier: 1,
       fireFlashTimer: 0,
@@ -768,6 +931,14 @@ export class GameState {
       label = `召唤 ${ConfigStore.getHero(assignedHero).title}`;
     }
 
+    this.vfxQueue.push({
+      type: 'tower_build',
+      slotId: slot.id,
+      facility,
+      x: slot.x,
+      y: slot.y,
+      element: facility === 'matrix' ? this.activeElement : undefined,
+    });
     this.vfxQueue.push({
       type: 'ring_burst',
       style: facility === 'barracks' ? 'summon' : undefined,
@@ -839,10 +1010,13 @@ export class GameState {
         this.allies.push(unit);m.uid=unit.uid;
       }
       const scale=[1,1.15,1.35,1.6,2][t.level-1];
-      const cap=Math.round([125,290,100,70,90,75,75,85,235,85,170,240][job]*scale*(job===1&&this.run?.has(111)?1.3:1)*(this.run?.has(1)?1.25:1)*(1+.05*(this.run?.trained||0)));
+      const cap=Math.round([125,290,100,70,90,75,75,85,235,85,170,240][job]*scale*(job===1&&this.run?.has(111)?1.3:1)*(this.run?.has(1)?1.25:1)*(1+.05*(this.run?.trained||0)+.06*(this.run?.upgrades[2]||0)));
       unit.hp=Math.min(cap,unit.hp+Math.max(0,cap-unit.maxHp));unit.maxHp=cap;
       unit.attack=Math.round([12,8,14,10,23,14,11,15,21,14,17,18][job]*scale*(this.run?.has(13)?1.18:1));
       if(this.run?.has(112))unit.hp=Math.min(unit.maxHp,unit.hp+dt*6);
+      const cached=posts.get(unit);
+      if(cached?.flag===post&&cached.index===i&&cached.limit===limit)return;
+      posts.set(unit,{flag:post,index:i,limit});
       const angle=i*2.4+.45, spread=i<3?39:52;
       const x=post.x+Math.cos(angle)*spread,y=post.y+Math.sin(angle)*spread;
       const mask=this.mapData.commander.navigation.walkablePolygons;
@@ -889,6 +1063,9 @@ export class GameState {
     this.gold -= cost;
     tower.totalSpent += cost;
     tower.level += 1;this.cue('upgrade',3);
+    this.vfxQueue.push({type:'tower_upgrade',slotId:tower.slotId,facility:tower.facility,x:tower.x,y:tower.y,level:tower.level});
+    this.vfxQueue.push({type:'ring_burst',style:'ascend',x:tower.x,y:tower.y,
+      radius:94,colorHex:tower.level>=3?'#FFD265':'#B4EAFF'});
     this.refreshPrismLinks();
 
     this.vfxQueue.push({
@@ -917,6 +1094,13 @@ export class GameState {
     this.refreshPrismLinks();
 
     this.vfxQueue.push({
+      type: 'tower_sell',
+      x: tower.x,
+      y: tower.y,
+      refund,
+      facility: tower.facility,
+    });
+    this.vfxQueue.push({
       type: 'floating_text',
       x: tower.x,
       y: tower.y - 24,
@@ -926,34 +1110,51 @@ export class GameState {
     return refund;
   }
 
+  public readonly prismNetwork = new PrismNetworkManager();
+
+  public getPrismNetworkConfig(): PrismNetworkConfig {
+    const prismCfg = this.balance.prism;
+    return {
+      networkMode: prismCfg.networkMode ?? 'proximity',
+      linkRange: prismCfg.linkRange * (this.run?.has(18) ? 1.35 : 1),
+      baseDamage: prismCfg.baseDamage,
+      attackInterval: prismCfg.attackInterval * (this.run?.has(17) ? 0.85 : 1),
+      boostRate: (prismCfg.boostRate ?? 1.0) * (this.run?.has(118) ? 1.4 : 1),
+    };
+  }
+
+  public setPrismNetworkMode(mode: PrismNetworkMode): void {
+    this.balance.prism.networkMode = mode;
+    this.refreshPrismLinks();
+  }
+
+  public setPrismBoostRate(boostRate: number): void {
+    this.balance.prism.boostRate = Math.max(0, boostRate);
+    this.refreshPrismLinks();
+  }
+
+  /**
+   * 兼容接口：光棱塔已全面重构为“无固定主副塔”动态联动机制，
+   * 射程内有目标即自动成为本轮攻击主体，调用此接口仅刷新动态网络拓扑。
+   */
   public setPrismMain(slotId: string): boolean {
     const target = this.getTowerAtSlot(slotId);
     if (!target || target.facility !== 'prism') {
       return false;
-    }
-    for (const t of this.towers) {
-      if (t.facility === 'prism') {
-        t.isPrismMain = t.slotId === slotId;
-      }
     }
     this.refreshPrismLinks();
     return true;
   }
 
   public refreshPrismLinks(): void {
-    const prismCfg = this.balance.prism;
-    const links = computePrismLinks(
+    const cfg = this.getPrismNetworkConfig();
+    this.prismNetwork.step(
       this.towers,
-      prismCfg.linkRange*(this.run?.has(18)?1.35:1),
-      prismCfg.feederBonus*(this.run?.has(118)?1.4:1),
-      prismCfg.maxFeeders,
+      cfg,
+      0,
+      (t) => cfg.baseDamage * this.towerStats(t).damage,
+      (t) => this.pickEnemyInRange(t.x, t.y, this.towerStats(t).range, true, t.priority),
     );
-    for (const t of this.towers) {
-      if (t.facility === 'prism') {
-        t.linkedFeeders = links.mainToFeeders[t.slotId] ?? [];
-        t.prismMultiplier = links.multipliers[t.slotId] ?? 1;
-      }
-    }
   }
 
   public moveCommanderTo(rawX: number, rawY: number): Point2D {
@@ -976,6 +1177,11 @@ export class GameState {
   }
 
   public castCommanderSkill(aimX?: number, aimY?: number): boolean {
+    this.source='统领';
+    try{return this.useCommanderSkill(aimX,aimY);}finally{this.source='其他';}
+  }
+
+  private useCommanderSkill(aimX?: number, aimY?: number): boolean {
     if (
       this.phase !== 'playing' ||
       this.commander.respawnTimer > 0 ||
@@ -997,6 +1203,8 @@ export class GameState {
       return false;
     }
     this.commander.mp -= mpCost;
+    this.vfxQueue.push({type:'ring_burst',style:'sigil',x:this.commander.x,y:this.commander.y,
+      radius:90,colorHex:heroCfg.colorHex});
     const sp = heroCfg.commanderSkillParams;
     const tx = aimX ?? this.commander.x;
     const ty = aimY ?? this.commander.y;
@@ -1144,7 +1352,7 @@ export class GameState {
           for (const e of [...this.enemies]) {
             if (!e.dead && dist(e.x, e.y, tx, ty) <= radius) {
               e.freezeTimer = Math.max(e.freezeTimer, freezeDur);
-              this.applyDamageToEnemy(e, skillDmg, true);
+              this.applyDamageToEnemy(e, skillDmg, true, true, { attackElement: 'ice' });
             }
           }
           this.zones.push({
@@ -1184,6 +1392,10 @@ export class GameState {
   }
 
   public castSuperweapon(): boolean {
+    this.source='超武';
+    try{return this.useSuperweapon();}finally{this.source='其他';}
+  }
+  private useSuperweapon(): boolean {
     if (!this.canCastSuperweapon()) {
       return false;
     }
@@ -1204,7 +1416,7 @@ export class GameState {
         const dmg = stats.nuke*(this.run?.has(125)?1.6:1);
         for (const e of [...this.enemies]) {
           if (!e.dead) {
-            this.applyDamageToEnemy(e, dmg, true);
+            this.applyDamageToEnemy(e, dmg, true, true, { attackElement: 'fire' });
           }
         }
         this.nukeRadiationTimer = stats.radiation;
@@ -1370,44 +1582,75 @@ export class GameState {
     if (this.phase !== 'playing') {
       return;
     }
-    const dt = Math.min(rawDt, 0.1) * this.settings.speedMultiplier;
+    if(!Number.isFinite(rawDt)||rawDt<=0)return;
+    // Drop long suspension gaps. Modal choices never accrue simulation time.
+    const step = 1/30;
+    this.remainder += Math.min(rawDt, .25) * this.settings.speedMultiplier;
+    while(this.remainder+1e-9>=step){
+      if(this.phase!=='playing'||(this.run && !['fight','ready'].includes(this.run.mode))){
+        this.remainder=0;
+        return;
+      }
+      this.remainder-=step;
+      this.tickBattle(step);
+    }
+  }
+
+  private tickBattle(dt:number):void {
     const r=this.run;
     if(r){
       if(r.mode!=='fight'&&r.mode!=='ready')return;
       if(this.elapsedTime+dt>=this.readyAt)r.mode='fight';
-      r.techCd=r.techCd.map(v=>Math.max(0,v-dt));
+      const techStep=dt*(1+(r.bonuses.科技||0)/100+.04*r.upgrades[1]);
+      for(let i=0;i<r.techCd.length;i++)r.techCd[i]=Math.max(0,r.techCd[i]-techStep);
       this.pulses();
     }
+    if(!r||r.mode==='fight')this.combatSeconds+=dt;
     this.frameStep=dt;
     this.elapsedTime += dt;
 
     if (this.superweaponCooldown > 0) {
-      this.superweaponCooldown = Math.max(0, this.superweaponCooldown - dt);
+      this.superweaponCooldown = Math.max(0, this.superweaponCooldown - dt*(1+(r?.bonuses.超武||0)/100+.04*(r?.upgrades[1]||0)));
     }
     if (this.commander.skillCooldownTimer > 0) {
       this.commander.skillCooldownTimer = Math.max(
         0,
-        this.commander.skillCooldownTimer - dt,
+        this.commander.skillCooldownTimer - dt*(1+.04*(r?.upgrades[1]||0)),
       );
     }
 
     this.advanceFlights(dt);
     this.processWaveSpawns();
+    if(r?.endless&&r.mode==='fight'&&this.fatigueAt===Infinity){
+      if(this.spawnQueue.length||this.pending.length)this.lastOccupied=this.elapsedTime;
+      else {
+        const cleanup=this.elapsedTime-Math.max(this.lastOccupied,this.readyAt);
+        if(cleanup>=180||(cleanup>=90&&this.elapsedTime-this.lastKillAt>=90))this.fatigueAt=this.elapsedTime;
+      }
+    }
     if(r?.mode==='fight'){
       const tick=(sec:number)=>Math.floor(this.elapsedTime/sec)!==Math.floor((this.elapsedTime-dt)/sec);
       if(r.has(215)&&tick(12))for(const a of this.enemies)if(!a.dead&&!a.isBoss&&!a.elite)a.freezeTimer=2;
       if(r.has(213)&&tick(.5))for(const t of this.towers)for(const id of t.linkedFeeders){
         const f=this.getTowerAtSlot(id);
-        if(f)for(const a of this.enemies)if(!a.dead&&distToSegment(a.x,a.y,t.x,t.y,f.x,f.y)<36)this.applyDamageToEnemy(a,32,true,false);
+        if(f)for(const a of this.enemies)if(!a.dead&&distToSegment(a.x,a.y,t.x,t.y,f.x,f.y)<36)this.applyDamageToEnemy(a,32,true,false,{attackElement:'prism'});
       }
     }
     this.updateWaveWarnings();
+    this.source='超武';
     this.updateNukeRadiation(dt);
+    this.source='其他';
     this.updateZones(dt);
+    this.grid.rebuild(this.enemies);
     this.updateProjectiles(dt);
+    this.source='统领';
     this.updateCommander(dt);
+    this.source='其他';
     this.updateTowers(dt);
+    this.source='友军';
     this.updateAllies(dt);
+    this.source='其他';
+    this.grid.invalidate();
     this.updateEnemies(dt);
     this.checkEndConditions();
   }
@@ -1415,7 +1658,7 @@ export class GameState {
   private processWaveSpawns(): void {
     while(this.pending.length&&this.enemies.length<160){
       const a=this.pending.shift()!;
-      this.spawnEnemy(skin(a.role),a.right?'right':'left',1,this.currentWave);
+      this.spawnEnemy(skin(a.role),a.lane??(a.right?'right':'left'),1,this.currentWave);
       this.configure(this.enemies[this.enemies.length-1],a);
     }
     while (
@@ -1438,12 +1681,14 @@ export class GameState {
   }
 
   private updateWaveWarnings(): void {
-    const windowSec = this.balance.wave.warningLeadSeconds;
+    const windowSec = this.run?.mode === 'ready'
+      ? Math.max(this.balance.wave.warningLeadSeconds, this.readyAt - this.elapsedTime + 60)
+      : this.balance.wave.warningLeadSeconds;
     const grouped = new Map<string, WaveWarning>();
 
     for (const item of this.spawnQueue) {
       const delta = item.spawnTime - this.elapsedTime;
-      if (delta>windowSec&&this.run)break;
+      if (delta>windowSec&&this.run&&this.run.mode!=='ready')break;
       if (delta < 0) {
         continue;
       }
@@ -1479,27 +1724,48 @@ export class GameState {
     return [x-dy*k,y+dx*k];
   }
 
+  public applySlowToEnemy(e: EnemyInstance, id: string, ratio: number, duration: number): void {
+    applySlowEffect(e, id, ratio, duration);
+  }
+
+  public knockbackEnemy(e: EnemyInstance, distancePx: number): void {
+    const route = this.mapData.enemyRoutes[e.lane] ?? this.mapData.enemyRoutes.left;
+    knockbackAlongPath(e, route, distancePx);
+  }
+
+  public teleportEnemy(e: EnemyInstance, progress: number): void {
+    const route = this.mapData.enemyRoutes[e.lane] ?? this.mapData.enemyRoutes.left;
+    teleportAlongPath(e, route, progress);
+  }
+
   private spawnEnemy(enemyId: EnemyId, lane: LaneId, hpScale = 1, spawnWave = 1): void {
     const cfg = ConfigStore.getEnemy(enemyId);
     const route = this.mapData.enemyRoutes[lane]??this.mapData.enemyRoutes.left;
-    const width=this.mapData.id.startsWith('keep-')?31:28;
-    const options=[0,-width,width];
-    const scores=[0,0,0];
-    for(const other of this.enemies){
-      if(other.dead||other.lane!==lane||other.waypointIndex>2)continue;
-      const d=Math.sqrt(Math.max(0,(other.x-route[0][0])**2+(other.y-route[0][1])**2-(other.roadOffset??0)**2));
-      if(d>105)continue;
-      for(let i=0;i<3;i++)scores[i]+=Math.max(0,29-Math.abs((other.roadOffset??0)-options[i]))*(106-d);
-    }
-    const roadOffset=options[scores.indexOf(Math.min(...scores))]+(this.nextUid*17%9)-4;
-    const [sx, sy] = this.roadPoint(route,0,roadOffset);
+    const compiled = compilePath(route, this.mapData.roadWidth ?? MOVEMENT_CONFIG.roadWidth);
+    const uid = this.nextUid++;
+    // 在整条道路有效宽度 [-roadHalfWidth + margin, +roadHalfWidth - margin] 内连续自由随机分布（无固定轨道）
+    const lateralOffset = pickFreeLateralOffset(compiled, this.enemies, lane, uid, () => this.nextSpawnRand());
+    sampleWidePathAtDistance(compiled, 0, lateralOffset, _spawnPt);
+    const sx = _spawnPt.x;
+    const sy = _spawnPt.y;
 
     this.enemies.push({
-      uid: this.nextUid++,
+      uid,
       configId: enemyId,
       name: cfg.name,
       lane,
-      waypointIndex: 1,roadOffset,
+      waypointIndex: 1,
+      lateralOffset,
+      roadOffset: lateralOffset,
+      homeOffset: lateralOffset,
+      pathDistance: 0,
+      moveState: EnemyMoveState.MOVING,
+      unitDomain: 'ground',
+      flyHeight: 0,
+      vx: 0,
+      vy: 0,
+      pathProgress: 0,
+      remainingDistance: compiled.totalLength,
       x: sx,
       y: sy,
       spawnWave,
@@ -1516,7 +1782,7 @@ export class GameState {
       isBoss: cfg.isBoss,
       renderScale: cfg.renderScale,
       routeProgress: 0,
-      facingRight: lane === 'left',
+      facingRight: route.length > 1 ? route[1][0] >= route[0][0] : lane === 'left',
       animState: 'move',
       animTimer: 0,
       attackTimer: 0,
@@ -1554,7 +1820,7 @@ export class GameState {
       );
       for (const e of [...this.enemies]) {
         if (!e.dead) {
-          this.applyDamageToEnemy(e, tickDmg, true, false);
+          this.applyDamageToEnemy(e, tickDmg, true, false, { attackElement: 'fire', isDot: true });
         }
       }
     }
@@ -1595,7 +1861,8 @@ export class GameState {
         }
 
         if (shouldTick && z.dps > 0) {
-          this.applyDamageToEnemy(e, Math.round(z.dps * 0.5), true, false);
+          const zoneEl: ElementType | undefined = z.kind === 'burn' ? 'fire' : z.kind === 'freeze' ? 'ice' : undefined;
+          this.applyDamageToEnemy(e, Math.round(z.dps * 0.5), true, false, { attackElement: zoneEl, isDot: true });
         }
       }
     }
@@ -1695,6 +1962,7 @@ export class GameState {
 
 
     for (const tower of this.towers) {
+      this.source=sourceNames[tower.facility];
       if(tower.squad)this.reinforce(tower,dt);
       if (tower.fireFlashTimer > 0) {
         tower.fireFlashTimer = Math.max(0, tower.fireFlashTimer - dt);
@@ -1743,6 +2011,11 @@ export class GameState {
           maxMp,
           (tower.heroMp ?? 0) + heroCfg.garrisonStats.mpRegen * dt,
         );
+      }
+
+      if (tower.facility === 'prism') {
+        // 光棱塔由 PrismNetworkManager 统一按连通网络同步收集 N/K 并结算，避免单塔独立计时错乱
+        continue;
       }
 
       tower.attackTimer = Math.max(0, tower.attackTimer - dt*(this.run?.has(36)?1.12:1)*(this.elapsedTime<this.hotUntil?1.3:1)*(this.run?.has(201)?1.45:1)*(this.run?.has(105)?1.25:1));
@@ -1806,6 +2079,15 @@ export class GameState {
         tower.animState = 'attack';
         tower.animTimer = 0.32;
         tower.fireFlashTimer = 0.18;
+        this.vfxQueue.push({
+          type: 'tower_fire',
+          slotId: tower.slotId,
+          facility: tower.facility,
+          x: tower.x,
+          y: tower.y,
+          targetX: target.x,
+          targetY: target.y,
+        });
         const baseAtk = tower.heroAttack ?? heroCfg.garrisonStats.attack;
         this.performHeroAttack(
           tower.guard!.x,
@@ -1822,57 +2104,6 @@ export class GameState {
             isEmpowered,
           },
         );
-      } else if (tower.facility === 'prism') {
-        const main=tower.prismMultiplier<=0?this.towers.find(t=>t.linkedFeeders.includes(tower.slotId)):undefined;
-        if (main&&this.pickEnemyInRange(main.x,main.y,this.towerStats(main).range,true)) {
-          tower.attackTimer = 0.25;
-          continue;
-        }
-        const target = this.pickEnemyInRange(
-          tower.x,
-          tower.y,
-          stats.range,
-          true,
-          tower.priority,
-        );
-        if (!target) {
-          tower.attackTimer = 0.15;
-          continue;
-        }
-        tower.lockCount=tower.locked===target.uid?Math.min(6,tower.lockCount!+1):0;
-        tower.locked=target.uid;
-        tower.attackTimer = prismCfg.attackInterval*(this.run?.has(17)?.85:1);
-        tower.fireFlashTimer = 0.35;
-        tower.lastTargetPos = { x: target.x, y: target.y };
-
-        const dmg = Math.round(
-          prismCfg.baseDamage*(this.run?.has(212)?1+tower.lockCount*.2:1) * (this.run?.has(2)?1.2:1) * levelMult * (tower.prismMultiplier||1) * (1 + target.armor * prismCfg.armorBonus),
-        );
-        this.launch(tower,target,'#70F6FF',()=>{
-          const victim=target.dead?this.pickEnemyInRange(target.x,target.y,42,true):target;
-          if(!victim)return;
-          this.applyDamageToEnemy(victim, dmg, true);
-          this.prismStrike(tower,victim,dmg);
-          if(this.run?.has(228)&&this.towers.find(t=>t.facility==='prism'||t.facility==='matrix')===tower)this.blast(victim,82,dmg*.7);
-  
-          const feederPoints: Point2D[] = [];
-          for (const fid of tower.linkedFeeders) {
-            const feeder = this.getTowerAtSlot(fid);
-            if (feeder) {
-              feeder.fireFlashTimer = 0.35;
-              feederPoints.push({ x: feeder.x, y: feeder.y });
-            }
-          }
-          this.vfxQueue.push({
-            type: 'laser',
-            fromX: tower.x,
-            fromY: tower.y,
-            toX: victim.x,
-            toY: victim.y,
-            feeders: feederPoints,
-            power: tower.prismMultiplier,
-          });
-        },1150,0,true,70);
       } else if (tower.facility === 'matrix') {
         const elCfg = ConfigStore.elements[tower.element??this.activeElement];
         const target = this.pickEnemyInRange(
@@ -1888,6 +2119,16 @@ export class GameState {
         }
         tower.attackTimer = elCfg.attackInterval;
         tower.fireFlashTimer = 0.28;
+        this.vfxQueue.push({
+          type: 'tower_fire',
+          slotId: tower.slotId,
+          facility: tower.facility,
+          x: tower.x,
+          y: tower.y,
+          targetX: target.x,
+          targetY: target.y,
+          element: tower.element ?? this.activeElement,
+        });
         this.launch(tower,target,elCfg.colorHex,()=>{
           const victim=target.dead?this.pickEnemyInRange(target.x,target.y,42,true):target;
           if(!victim)return;
@@ -1902,6 +2143,95 @@ export class GameState {
         },690,30,false,65);
       }
     }
+    this.updatePrismNetworks(dt);
+  }
+
+  /**
+   * 通过 PrismNetworkManager 在同一周期内统一结算所有光棱塔网络：
+   * - 无固定主副塔，动态按射程内是否有敌划分 K 座攻击主体与 N-K 座空闲充能塔
+   * - K=1 集中爆发全吃充能，K>1 均摊整网总能量，K=0 全网待机
+   */
+  private updatePrismNetworks(dt: number): void {
+    const prismCfg = this.balance.prism;
+    const speedMult =
+      (this.run?.has(36) ? 1.12 : 1) *
+      (this.elapsedTime < this.hotUntil ? 1.3 : 1) *
+      (this.run?.has(201) ? 1.45 : 1) *
+      (this.run?.has(105) ? 1.25 : 1);
+    const cfg = this.getPrismNetworkConfig();
+    const prevSource = this.source;
+    this.source = '光绫';
+
+    this.prismNetwork.step(
+      this.towers,
+      cfg,
+      dt * speedMult,
+      (t) => cfg.baseDamage * this.towerStats(t).damage,
+      (t) => this.pickEnemyInRange(t.x, t.y, this.towerStats(t).range, true, t.priority),
+      ({ shot }) => {
+        const { tower, target, distributedDamage, damageMultiplier, supportTowers } = shot;
+        tower.lockCount = tower.locked === target.uid ? Math.min(6, (tower.lockCount ?? 0) + 1) : 0;
+        tower.locked = target.uid;
+        tower.fireFlashTimer = 0.35;
+        tower.lastTargetPos = { x: target.x, y: target.y };
+
+        this.vfxQueue.push({
+          type: 'tower_fire',
+          slotId: tower.slotId,
+          facility: tower.facility,
+          x: tower.x,
+          y: tower.y,
+          targetX: target.x,
+          targetY: target.y,
+        });
+
+        const dmg = Math.round(
+          distributedDamage *
+            (this.run?.has(212) ? 1 + (tower.lockCount ?? 0) * 0.2 : 1) *
+            (this.run?.has(2) ? 1.2 : 1) *
+            (1 + target.armor * prismCfg.armorBonus),
+        );
+
+        const feederPoints: Point2D[] = [];
+        for (const sup of supportTowers) {
+          sup.fireFlashTimer = 0.35;
+          feederPoints.push({ x: sup.x, y: sup.y });
+        }
+
+        this.launch(
+          tower,
+          target,
+          '#70F6FF',
+          () => {
+            const victim = target.dead ? this.pickEnemyInRange(target.x, target.y, 42, true) : target;
+            if (!victim) return;
+            this.applyDamageToEnemy(victim, dmg, true, true, { attackElement: 'prism' });
+            this.prismStrike(tower, victim, dmg);
+            if (
+              this.run?.has(228) &&
+              this.towers.find((t) => t.facility === 'prism' || t.facility === 'matrix') === tower
+            ) {
+              this.blast(victim, 82, dmg * 0.7, '#65DBFF', 'prism');
+            }
+            this.vfxQueue.push({
+              type: 'laser',
+              fromX: tower.x,
+              fromY: tower.y,
+              toX: victim.x,
+              toY: victim.y,
+              feeders: feederPoints,
+              power: damageMultiplier,
+            });
+          },
+          1150,
+          0,
+          true,
+          70,
+        );
+      },
+    );
+
+    this.source = prevSource;
   }
 
   private performHeroAttack(
@@ -1995,6 +2325,7 @@ export class GameState {
     const isCrit = critRate > 0 && this.rng() < critRate;
     const finalRawDamage = isCrit ? Math.round(damage * critDamage) : damage;
     this.projectiles.push({
+      source:this.source,
       uid: this.nextUid++,
       kind,
       x: originX,
@@ -2029,18 +2360,37 @@ export class GameState {
     }
     if(el==='dark'&&r?.has(123)&&tower.shots%5===0){
       for(const a of this.enemies)if(!a.dead&&!a.isBoss&&dist(a.x,a.y,primary.x,primary.y)<135&&a.lane===primary.lane){
-        a.x=primary.x;a.y=primary.y;a.waypointIndex=primary.waypointIndex;
+        a.x=primary.x;a.y=primary.y;a.waypointIndex=primary.waypointIndex;a.pathDistance=primary.pathDistance;
       }
     }
     if(tower.level>=3&&primary.element&&primary.element!==el&&(primary.reactionAt??0)<=this.elapsedTime){
       primary.reactionAt=this.elapsedTime+(r?.has(124)?1.5:2);
       const pair=[el,primary.element];
+      const reactionKind: 'steam' | 'electro_frost' | 'toxic_fire' | 'dark_devour' =
+        pair.includes('dark')
+          ? 'dark_devour'
+          : pair.includes('ice') && pair.includes('electric')
+            ? 'electro_frost'
+            : pair.includes('poison') && pair.includes('fire')
+              ? 'toxic_fire'
+              : 'steam';
+      this.vfxQueue.push({ type: 'element_reaction', kind: reactionKind, x: primary.x, y: primary.y });
       this.aura(primary,105,'#FBD784','元素反应');
+      const reactEl: ElementType =
+        pair.includes('dark')
+          ? 'dark'
+          : pair.includes('ice')
+            ? 'ice'
+            : pair.includes('fire')
+              ? 'fire'
+              : pair.includes('electric')
+                ? 'electric'
+                : 'poison';
       for(const a of this.enemies)if(!a.dead&&dist(a.x,a.y,primary.x,primary.y)<105){
         if(pair.includes('ice')&&!a.isBoss)a.freezeTimer=.65;
         if(pair.includes('dark'))a.darkMarkTimer=3;
         if(pair.includes('poison'))a.poisonStacks++;
-        this.applyDamageToEnemy(a,damage*(r?.has(124)?1.6:1)*(pair.includes('fire')?1:.5),true,false);
+        this.applyDamageToEnemy(a,damage*(r?.has(124)?1.6:1)*(pair.includes('fire')?1:.5),true,false,{attackElement:reactEl});
       }
     }
     primary.element=el;
@@ -2054,7 +2404,8 @@ export class GameState {
           if (!e.dead && dist(e.x, e.y, primary.x, primary.y) <= stats.radius) {
             e.burnTimer = Math.max(e.burnTimer, p.burnDuration);
             e.burnDps = Math.max(e.burnDps, p.burnDps*(r?.has(20)?1.4:1));
-            this.applyDamageToEnemy(e, damage, true);
+            e.burnElement = 'fire';
+            this.applyDamageToEnemy(e, damage, true, true, { attackElement: 'fire' });
           }
         }
         this.vfxQueue.push({
@@ -2075,7 +2426,8 @@ export class GameState {
             e.slowRatio = Math.max(e.slowRatio, p.slowRatio);
             e.burnTimer = Math.max(e.burnTimer, p.frostDotDuration);
             e.burnDps = Math.max(e.burnDps, p.frostDotDps);
-            this.applyDamageToEnemy(e, damage, true);
+            if (!e.burnElement) e.burnElement = 'ice';
+            this.applyDamageToEnemy(e, damage, true, true, { attackElement: 'ice' });
           }
         }
         this.vfxQueue.push({
@@ -2094,8 +2446,8 @@ export class GameState {
         const arc=(curr:EnemyInstance,power:number,hop:number)=>{
           if(curr.dead)return;
           seen.add(curr.uid);
-          if(r?.has(216)&&++this.lightningHits%20===0)this.blast(curr,120,120,'#6BDFFF');
-          this.applyDamageToEnemy(curr,power,true);
+          if(r?.has(216)&&++this.lightningHits%20===0)this.blast(curr,120,120,'#6BDFFF','electric');
+          this.applyDamageToEnemy(curr,power,true,true,{attackElement:'electric'});
           if(hop+1>=stats.jumps)return;
           let next:EnemyInstance|undefined,best=stats.jumpRange;
           for(const a of this.enemies){
@@ -2114,7 +2466,7 @@ export class GameState {
         for (const e of [...this.enemies]) {
           if (!e.dead && dist(e.x, e.y, primary.x, primary.y) <= stats.radius) {
             e.poisonStacks += 1;
-            this.applyDamageToEnemy(e, damage, true);
+            this.applyDamageToEnemy(e, damage, true, true, { attackElement: 'poison' });
           }
         }
         this.vfxQueue.push({
@@ -2132,7 +2484,7 @@ export class GameState {
         for (const e of [...this.enemies]) {
           if (!e.dead && dist(e.x, e.y, primary.x, primary.y) <= stats.radius) {
             e.darkMarkTimer = Math.max(e.darkMarkTimer, p.markDuration);
-            this.applyDamageToEnemy(e, damage, true);
+            this.applyDamageToEnemy(e, damage, true, true, { attackElement: 'dark' });
           }
         }
         this.vfxQueue.push({
@@ -2150,6 +2502,7 @@ export class GameState {
 
   private updateProjectiles(dt: number): void {
     for (const p of this.projectiles) {
+      this.source=p.source??'其他';
       if (p.done) {
         continue;
       }
@@ -2174,6 +2527,7 @@ export class GameState {
         p.done = true;
         this.vfxQueue.push({type:'ring_burst',x:p.x,y:p.y,radius:19,colorHex:p.colorHex});
 
+        const projEl: ElementType | undefined = p.kind === 'frost' ? 'ice' : p.kind === 'cannon' ? 'fire' : undefined;
         if (p.splashRadius && p.splashRadius > 0) {
           for (const e of [...this.enemies]) {
             if (!e.dead && dist(e.x, e.y, p.x, p.y) <= p.splashRadius) {
@@ -2184,6 +2538,7 @@ export class GameState {
               this.applyDamageToEnemy(e, p.damage, false, true, {
                 damageType: p.damageType,
                 isCritOverride: p.isCrit,
+                attackElement: projEl,
               });
             }
           }
@@ -2202,6 +2557,7 @@ export class GameState {
             this.applyDamageToEnemy(hit, p.damage, false, true, {
               damageType: p.damageType,
               isCritOverride: p.isCrit,
+              attackElement: projEl,
             });
           }
         }
@@ -2219,10 +2575,24 @@ export class GameState {
         continue;
       }
       if(ally.post){
-        const d=dist(ally.x,ally.y,ally.post.x,ally.post.y);
+        // Kingdom Rush barracks intercept: melee guards step up to 24px off rally post to meet an enemy face-to-face
+        const engageTarget=ally.attackRange<100?this.pickEnemyInRange(ally.post.x,ally.post.y,68,false,this.getTowerAtSlot(ally.slot!)?.priority):null;
+        let goalX=ally.post.x,goalY=ally.post.y;
+        if(engageTarget){
+          const side=ally.x<=engageTarget.x?-1:1;
+          const rawX=engageTarget.x+side*20,rawY=engageTarget.y;
+          const off=dist(ally.post.x,ally.post.y,rawX,rawY);
+          if(off>24){
+            goalX=ally.post.x+(rawX-ally.post.x)*(24/off);
+            goalY=ally.post.y+(rawY-ally.post.y)*(24/off);
+          }else{
+            goalX=rawX;goalY=rawY;
+          }
+        }
+        const d=dist(ally.x,ally.y,goalX,goalY);
         if(d>3){
           const f=Math.min(1,ally.moveSpeed*dt/d);
-          ally.facingRight=ally.post.x>=ally.x;ally.x+=(ally.post.x-ally.x)*f;ally.y+=(ally.post.y-ally.y)*f;
+          ally.facingRight=goalX>=ally.x;ally.x+=(goalX-ally.x)*f;ally.y+=(goalY-ally.y)*f;
           ally.animState='move';continue;
         }
         if(ally.animState==='move')ally.animState='idle';
@@ -2248,6 +2618,8 @@ export class GameState {
         }
         continue;
       }
+      // Posted soldiers already moved to their rally point above.
+      if(ally.post&&ally.attackTimer>0)continue;
       const target = ally.post?this.pickEnemyInRange(ally.x,ally.y,ally.attackRange,false,this.getTowerAtSlot(ally.slot!)?.priority):this.pickNearestEnemy(ally.x, ally.y);
       if (!target) {
         ally.animState = 'idle';
@@ -2303,8 +2675,11 @@ export class GameState {
     const minSpd = this.balance.combat.minEnemySpeedMultiplier;
     const maxSpd = this.balance.combat.maxEnemySpeedMultiplier;
 
-    for (const e of [...this.enemies]) {
+    for (let ei = 0; ei < this.enemies.length; ei++) {
+      const e = this.enemies[ei];
       if (e.dead) {
+        e.moveState = EnemyMoveState.DEAD;
+        e.blockerId = undefined;
         e.deathFadeTimer -= dt;
         continue;
       }
@@ -2319,6 +2694,7 @@ export class GameState {
         e.slowTimer = Math.max(0, e.slowTimer - dt);
         if (e.slowTimer === 0) e.slowRatio = 0;
       }
+      tickSlowEffects(e, dt);
       if (e.freezeTimer > 0) {
         e.freezeTimer = Math.max(0, e.freezeTimer - dt);
       }
@@ -2344,8 +2720,12 @@ export class GameState {
         e.burnTimer = Math.max(0, e.burnTimer - dt);
         e.hp -= e.burnDps * dt;
         if (e.hp <= 0) {
+          e.lastHitElement = e.burnElement ?? 'fire';
           this.killEnemy(e);
           continue;
+        }
+        if (e.burnTimer === 0) {
+          e.burnElement = undefined;
         }
       }
 
@@ -2357,7 +2737,10 @@ export class GameState {
             1,
             Math.round(e.maxHp * poisonPct * e.poisonStacks),
           );
-          this.applyDamageToEnemy(e, poisonDmg, true, false);
+          this.applyDamageToEnemy(e, poisonDmg, true, false, {
+            attackElement: 'poison',
+            isDot: true,
+          });
           if (e.dead) {
             continue;
           }
@@ -2396,7 +2779,15 @@ export class GameState {
         }
       }
 
-      if (e.freezeTimer > 0) {
+      const route = this.mapData.enemyRoutes[e.lane]??this.mapData.enemyRoutes.left;
+      const isFlying = e.unitDomain === 'flying';
+
+      if (e.freezeTimer > 0 || (e.stunTimer ?? 0) > 0) {
+        stepEnemyMovement(
+          e, route, dt, minSpd, maxSpd,
+          this.mapData.base.x, this.mapData.base.y, this.mapData.base.radius * 0.65,
+          null, this.enemies, this.elapsedTime, false,
+        );
         continue;
       }
 
@@ -2405,11 +2796,44 @@ export class GameState {
       }
       const ranged=e.role===3||e.role===12||cfg.attackRange>=100;
       const reach=e.role===3?190:e.role===12?215:cfg.attackRange;
-      const blockingAlly = this.allies.find(
-        (a) => !a.dead && dist(e.x, e.y, a.x, a.y) <= reach,
-      );
+      // A ranged unit can otherwise fire forever at a regenerating target outside return fire.
+      const closing=!!this.run&&ranged&&(e.stalledFor??0)>=12;
+      const stopRange=closing?Math.min(42,reach):reach;
+
+      // Ground enemies lock to at most 1 primary blocker at a time; flying units ignore ground blockers.
+      let blockingAlly: AllyUnitInstance | null = null;
+      if (!isFlying) {
+        if (e.blockerId && e.blockerId.startsWith('ally:')) {
+          const lockedUid = Number(e.blockerId.slice(5));
+          for (let ai = 0; ai < this.allies.length; ai++) {
+            const a = this.allies[ai];
+            if (!a.dead && a.uid === lockedUid && dist(e.x, e.y, a.x, a.y) <= stopRange + 16) {
+              blockingAlly = a;
+              break;
+            }
+          }
+        }
+        if (!blockingAlly) {
+          for (let ai = 0; ai < this.allies.length; ai++) {
+            const a = this.allies[ai];
+            if (!a.dead && dist(e.x, e.y, a.x, a.y) <= stopRange) {
+              blockingAlly = a;
+              break;
+            }
+          }
+        }
+      }
       if (blockingAlly) {
-        e.facingRight = blockingAlly.x >= e.x;
+        if(ranged)e.stalledFor=(e.stalledFor??0)+dt;
+        _blockerBuf.id = 'ally:' + blockingAlly.uid;
+        _blockerBuf.x = blockingAlly.x;
+        _blockerBuf.y = blockingAlly.y;
+        _blockerBuf.dead = blockingAlly.dead;
+        stepEnemyMovement(
+          e, route, dt, minSpd, maxSpd,
+          this.mapData.base.x, this.mapData.base.y, this.mapData.base.radius * 0.65,
+          _blockerBuf, this.enemies, this.elapsedTime, ranged,
+        );
         if (e.attackTimer <= 0) {
           this.cue('attack'+(e.isBoss?15:e.role??0));
           e.attackTimer = cfg.attackInterval/(this.run?.war(5)?1.15:1);
@@ -2427,25 +2851,36 @@ export class GameState {
             },
             this.balance,
           );
+          const targetAlly = blockingAlly;
           const hit=()=>{
-            if(blockingAlly.dead||!this.allies.includes(blockingAlly))return;
-            blockingAlly.hp -= dmg;
-            if (blockingAlly.hp <= 0) {
-              blockingAlly.dead = true;
+            if(targetAlly.dead||!this.allies.includes(targetAlly))return;
+            targetAlly.hp -= dmg;
+            if (targetAlly.hp <= 0) {
+              targetAlly.dead = true;
             }
           };
-          if(ranged)this.launch(e,blockingAlly,'#FF7961',hit,485,18);else hit();
+          if(ranged)this.launch(e,targetAlly,'#FF7961',hit,485,18);else hit();
         }
         continue;
       }
 
       if (
+        !isFlying &&
         blocks > 0 && this.commander.respawnTimer <= 0 &&
         dist(e.x, e.y, this.commander.x, this.commander.y) <=
-          reach + 14
+          stopRange + 14
       ) {
+        if(ranged)e.stalledFor=(e.stalledFor??0)+dt;
         blocks--;
-        e.facingRight = this.commander.x >= e.x;
+        _blockerBuf.id = 'commander';
+        _blockerBuf.x = this.commander.x;
+        _blockerBuf.y = this.commander.y;
+        _blockerBuf.dead = this.commander.respawnTimer > 0;
+        stepEnemyMovement(
+          e, route, dt, minSpd, maxSpd,
+          this.mapData.base.x, this.mapData.base.y, this.mapData.base.radius * 0.65,
+          _blockerBuf, this.enemies, this.elapsedTime, ranged,
+        );
         if (e.attackTimer <= 0) {
           this.cue('attack'+(e.isBoss?15:e.role??0));
           e.attackTimer = cfg.attackInterval/(this.run?.war(5)?1.15:1);
@@ -2495,7 +2930,7 @@ export class GameState {
         continue;
       }
 
-      if (e.attackTimer <= 0) {
+      if (!isFlying && e.attackTimer <= 0) {
         const targetBarracks = this.towers.find(
           (t) =>
             t.facility === 'barracks' &&
@@ -2554,78 +2989,13 @@ export class GameState {
         }
       }
 
-      if (e.blockedByWallTimer > 0) {
-        continue;
-      }
+      const reachedGoal = stepEnemyMovement(
+        e, route, dt, minSpd, maxSpd,
+        this.mapData.base.x, this.mapData.base.y, this.mapData.base.radius * 0.65,
+        null, this.enemies, this.elapsedTime, false,
+      );
 
-      const route = this.mapData.enemyRoutes[e.lane]??this.mapData.enemyRoutes.left;
-      // Re-evaluate nearby traffic at low frequency. Sidestep slower or blocked units.
-      const index=e.waypointIndex;
-      if(index<route.length&&e.baseSpeed>0&&this.elapsedTime>=(e.shiftAt??0)){
-        e.shiftAt=this.elapsedTime+.19+(e.uid%7)*.018;
-        const [ax,ay]=route[index-1],[bx,by]=route[index];
-        const len=Math.max(1,Math.hypot(bx-ax,by-ay)),ux=(bx-ax)/len,uy=(by-ay)/len;
-        const width=this.mapData.id.startsWith('keep-')?31:28;
-        const current=e.roadOffset??0;
-        const choices=[current,-width,0,width],cost=[0,8,5,8];
-        for(const a of this.enemies){
-          if(a===e||a.dead||Math.abs(a.x-e.x)>75||Math.abs(a.y-e.y)>75)continue;
-          const dx=a.x-e.x,dy=a.y-e.y,front=dx*ux+dy*uy;
-          if(front>52||front< -12||front<2&&a.uid>e.uid)continue;
-          const lateral=(a.y-ay)*ux-(a.x-ax)*uy;
-          for(let n=0;n<4;n++)cost[n]+=Math.max(0,30-Math.abs(lateral-choices[n]))*(1-front/60);
-        }
-        const aim=choices[cost.indexOf(Math.min(...cost))];
-        const delta=clamp(aim-current,-12,12);
-        e.roadOffset=current+delta;
-      }
-      const speedMult = clamp(1 - e.slowRatio + e.hasteBonus, minSpd, maxSpd);
-      let remainingMove = e.baseSpeed * speedMult * dt;
-
-      while (remainingMove > 0 && e.waypointIndex < route.length) {
-        const [wx, wy] = this.roadPoint(route,e.waypointIndex,e.roadOffset??0);
-        // On long straights steer toward the desired lateral position without snapping.
-        const [px,py]=route[e.waypointIndex-1], [qx,qy]=route[e.waypointIndex];
-        const len=Math.max(1,Math.hypot(qx-px,qy-py));
-        if(len>100&&dist(e.x,e.y,wx,wy)>55){
-          const ux=(qx-px)/len,uy=(qy-py)/len;
-          const side=(e.y-py)*ux-(e.x-px)*uy;
-          const drift=clamp((e.roadOffset??0)-side,-remainingMove*.7,remainingMove*.7);
-          e.x-=uy*drift;e.y+=ux*drift;
-        }
-        const dx = wx - e.x;
-        const dy = wy - e.y;
-        const segDist = Math.sqrt(dx * dx + dy * dy);
-        if (Math.abs(dx) > 1) {
-          e.facingRight = dx >= 0;
-        }
-        if (segDist <= remainingMove) {
-          e.x = wx;
-          e.y = wy;
-          remainingMove -= segDist;
-          e.waypointIndex += 1;
-        } else {
-          e.x += (dx / segDist) * remainingMove;
-          e.y += (dy / segDist) * remainingMove;
-          remainingMove = 0;
-        }
-      }
-
-      const i = e.waypointIndex;
-      if (i >= route.length) {
-        e.routeProgress = 1;
-      } else {
-        const [ax, ay] = this.roadPoint(route,i-1,e.roadOffset??0);
-        const [bx, by] = this.roadPoint(route,i,e.roadOffset??0);
-        const fraction = 1 - dist(e.x, e.y, bx, by) / Math.max(1, dist(ax, ay, bx, by));
-        e.routeProgress = (i - 1 + fraction) / (route.length - 1);
-      }
-
-      if (
-        e.waypointIndex >= route.length ||
-        dist(e.x, e.y, this.mapData.base.x, this.mapData.base.y) <=
-          this.mapData.base.radius * 0.65
-      ) {
+      if (reachedGoal) {
         this.wounded=true;this.cue('base',4);
         this.baseHp = Math.max(0, this.baseHp - e.baseDamage);
         if(!this.baseHp&&this.run?.insurance){
@@ -2634,6 +3004,7 @@ export class GameState {
         }
         if (!this.firstBreach) {
           this.firstBreach = {
+            role:e.role, wars:this.run?.active.slice(),
             wave: e.spawnWave,
             lane: e.lane,
             enemyId: e.configId,
@@ -2668,6 +3039,8 @@ export class GameState {
       critRate?: number;
       critDamage?: number;
       isCritOverride?: boolean;
+      attackElement?: ElementType | 'prism';
+      isDot?: boolean;
     },
   ): number {
     if (enemy.dead) {
@@ -2692,27 +3065,50 @@ export class GameState {
     );
     const r=this.run;
     const protectedAlly=r?.war(15)&&!enemy.elite&&this.enemies.some(a=>a.elite&&!a.dead&&dist(enemy.x,enemy.y,a.x,a.y)<150);
-    let finalDmg = Math.round(result.damage*(r?.war(22)&&enemy.role===2?.8:1)*(r?.has(5)?1.12:1)*(r?.has(104)&&(enemy.elite||enemy.isBoss)?1.25:1)*
+    const tag=this.source==='矩阵'?'元素':this.source==='友军'?'兵营':this.source;
+    const setBoost=tag==='超武'||tag==='科技'?0:(r?.bonuses[tag]||0);
+    const eliteBoost=(enemy.elite||enemy.isBoss)?(r?.upgrades[0]||0)*.04:0;
+    let finalDmg = Math.round(result.damage*(1+setBoost/100)*(1+eliteBoost)*(r?.war(22)&&enemy.role===2?.8:1)*(r?.has(5)?1.12:1)*(r?.has(104)&&(enemy.elite||enemy.isBoss)?1.25:1)*
       (protectedAlly?.85:1)*(1+(r?.trained??0)*.05));
+    let shared=0;
     if(r?.war(33)&&enemy.link!==undefined){
       const others=this.enemies.filter(e=>e!==enemy&&!e.dead&&e.link===enemy.link);
       const share=Math.floor(finalDmg*.3/Math.max(1,others.length));
       for(const a of others){
         const amount=Math.min(share,Math.max(0,a.hp-1));
-        a.hp-=amount;finalDmg-=amount;
+        a.hp-=amount;finalDmg-=amount;shared+=amount;
       }
     }
     enemy.lastHit=this.elapsedTime;
+    enemy.stalledFor=0;
     const isCrit = useOverride ? Boolean(opts?.isCritOverride) : result.isCrit;
     if(r?.has(24)&&enemy.darkMarkTimer>0)finalDmg=Math.round(finalDmg*1.1);
     if(r?.has(38)&&enemy.commanderMarkTimer>0)finalDmg=Math.round(finalDmg*1.2);
+    const beforeHp=enemy.hp;
     enemy.hp -= finalDmg;
     if(r?.has(137)&&!enemy.elite&&!enemy.isBoss&&enemy.hp<enemy.maxHp*.12)enemy.hp=0;
+    const dealt=shared+Math.max(0,beforeHp-Math.max(0,enemy.hp));
+    this.damage[ignoreArmor?'bypass':'normal']+=dealt;
+    this.outputBySource[this.source]=(this.outputBySource[this.source]??0)+dealt;
     if(showText)this.cue(enemy.armor>.25?'armor':'impact');
     if (enemy.animState !== 'down' && enemy.animState !== 'attack') {
       enemy.animState = 'hit';
       enemy.animTimer = 0.18;
     }
+    enemy.lastHitElement = opts?.attackElement;
+    this.vfxQueue.push({
+      type: 'unit_hit',
+      uid: enemy.uid,
+      x: enemy.x,
+      y: enemy.y,
+      damage: finalDmg,
+      isCrit,
+      heavy: isCrit || finalDmg >= enemy.maxHp * 0.25 || finalDmg >= 140,
+      armor: enemy.armor,
+      frozen: enemy.freezeTimer > 0,
+      element: opts?.attackElement,
+      isDot: opts?.isDot,
+    });
 
     const isCritOrKey =
       isCrit ||
@@ -2749,9 +3145,32 @@ export class GameState {
     enemy.dead = true;
     enemy.animState = 'down';
     enemy.deathFadeTimer = 0.45;
+    const lethalElement: ElementType | 'prism' | undefined =
+      enemy.lastHitElement ?? (enemy.freezeTimer > 0 ? 'ice' : undefined);
+    this.vfxQueue.push({
+      type: 'unit_death',
+      uid: enemy.uid,
+      x: enemy.x,
+      y: enemy.y,
+      role: enemy.role,
+      isBoss: enemy.isBoss,
+      elite: enemy.elite,
+      element: lethalElement,
+      gold: enemy.rewardGold,
+    });
     const r=this.run;
     if(r){
       r.kills++;this.cue('death');
+      this.combo=this.elapsedTime-this.lastKillAt<=3?this.combo+1:1;
+      this.lastKillAt=this.elapsedTime;
+      this.bestCombo=Math.max(this.combo,this.bestCombo);
+      this.progress.combo=Math.max(this.progress.combo||0,this.combo);
+      const records=this.progress.records??=[];
+      const species=enemy.isBoss?15:enemy.role;
+      if(species!==undefined)records[species]=(records[species]||0)+1;
+      if([10,30,50,100].includes(this.combo))this.vfxQueue.push({
+        type:'floating_text',x:enemy.x,y:enemy.y-68,text:this.combo+' 连杀！',colorHex:'#FFD65B',important:true
+      });
       if(!enemy.summoned){
         this.waveKills++;
         if(r.has(207)&&this.waveKills<=120&&this.waveKills%20===0)this.gold+=12;
@@ -2763,17 +3182,17 @@ export class GameState {
         if(eliteBonus||r.has(135)&&this.waveKills%40===0)r.techCd=r.techCd.map(cd=>Math.max(0,cd-(eliteBonus?2:3)));
         if(r.has(139)&&this.waveKills%50===0)this.hotUntil=this.elapsedTime+8;
         if(!enemy.elite&&!enemy.isBoss&&(r.has(227)||r.has(138)&&this.rng()<.25))this.blast(enemy,78,enemy.maxHp*.35);
-        if(enemy.burnTimer>0&&r.has(214)&&++this.fireKills%30===0)this.blast(this.enemies.find(a=>!a.dead)??enemy,145,300);
-        if(enemy.poisonStacks>=3&&r.has(217))this.blast(enemy,90,130,'#9AED64');
-        if(enemy.freezeTimer>0&&r.has(120))this.blast(enemy,90,110,'#72CFFD');
+        if(enemy.burnTimer>0&&r.has(214)&&++this.fireKills%30===0)this.blast(this.enemies.find(a=>!a.dead)??enemy,145,300,'#FF9B50','fire');
+        if(enemy.poisonStacks>=3&&r.has(217))this.blast(enemy,90,130,'#9AED64','poison');
+        if(enemy.freezeTimer>0&&r.has(120))this.blast(enemy,90,110,'#72CFFD','ice');
         if(r.has(119)||r.has(122))for(const a of this.enemies)if(!a.dead&&dist(a.x,a.y,enemy.x,enemy.y)<105){
-          if(r.has(119)&&enemy.burnTimer>0){a.burnTimer=3;a.burnDps=Math.max(16,a.burnDps);}
+          if(r.has(119)&&enemy.burnTimer>0){a.burnTimer=3;a.burnDps=Math.max(16,a.burnDps);a.burnElement=enemy.burnElement??'fire';}
           if(r.has(122))a.poisonStacks=Math.min(40,a.poisonStacks+Math.floor(enemy.poisonStacks*.5));
         }
       }
       if(!enemy.summoned&&!enemy.elite&&!enemy.isBoss){
         const copies=r.war(12)&&enemy.uid%7===0?2:r.war(18)&&enemy.uid%7===0||r.war(28)&&enemy.uid%5===0?1:0;
-        for(let i=0;i<copies;i++)this.pending.push({role:0,time:0,right:enemy.lane==='right',extra:true});
+        for(let i=0;i<copies;i++)this.pending.push({role:0,time:0,right:enemy.lane==='right',lane:enemy.lane,extra:true});
       }
       if(enemy.elite&&r.war(16))for(const e of this.enemies)if(dist(e.x,e.y,enemy.x,enemy.y)<150){e.hasteTimer=5;e.hasteBonus=.25;}
     }
@@ -2928,14 +3347,13 @@ export class GameState {
     let best: EnemyInstance | null = null;
     let bestScore = Number.NEGATIVE_INFINITY;
 
-    for (const e of this.enemies) {
+    for (const e of this.grid.candidates(this.enemies,x,y,range)) {
       if (e.dead) {
         continue;
       }
-      const d = dist(x, y, e.x, e.y);
-      if (d > range) {
-        continue;
-      }
+      const dx=e.x-x,dy=e.y-y;
+      if(Math.abs(dx)>range || Math.abs(dy)>range || dx*dx+dy*dy>range*range)continue;
+      const d=prioritizeProgress?0:Math.sqrt(dx*dx+dy*dy);
       const markBonus = e.commanderMarkTimer > 0 ? 10 : 0;
       let score = prioritizeProgress ? e.routeProgress : -d * 0.001;
       if (priority === 'front') score = e.routeProgress;

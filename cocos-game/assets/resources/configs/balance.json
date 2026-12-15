@@ -35,6 +35,8 @@
     "baseDamage": 72,
     "attackInterval": 1.25,
     "feederBonus": 0.65,
+    "boostRate": 1.0,
+    "networkMode": "proximity",
     "maxFeeders": 4,
     "armorBonus": 1.5
   },

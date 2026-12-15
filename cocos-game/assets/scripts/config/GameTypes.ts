@@ -13,9 +13,29 @@ export type ElementType = 'fire' | 'ice' | 'electric' | 'poison' | 'dark';
 
 export type SuperweaponType = 'nuke' | 'mind_control' | 'disassemble';
 
-export type LaneId = 'left' | 'right' | 'center';
+export type LaneId = 'left' | 'right' | 'center' | 'west' | 'east' | 'north';
 
 export type DamageType = 'physical' | 'magic';
+
+/** 敌人移动状态机枚举（借鉴《皇城突袭》） */
+export enum EnemyMoveState {
+  MOVING = 'MOVING',
+  ENGAGING = 'ENGAGING',
+  BLOCKED = 'BLOCKED',
+  STUNNED = 'STUNNED',
+  DEAD = 'DEAD',
+  REACHED_GOAL = 'REACHED_GOAL',
+}
+
+/** 单位通行域：地面受近战拦截，飞行无视地面阻挡且视觉升空 */
+export type UnitDomain = 'ground' | 'flying';
+
+/** 独立减速效果条目（支持多源并存与自动过期） */
+export interface SlowEffect {
+  id: string;
+  ratio: number;
+  remaining: number;
+}
 
 export type InputMode =
   | { type: 'normal' }
@@ -51,10 +71,19 @@ export interface WaveDef {
   groups: WaveGroupDef[];
 }
 
+export interface WidePathSpec {
+  /** 中心基准路径有序路点（地图逻辑坐标） */
+  centerPath: [number, number][];
+  /** 道路总宽度（地图逻辑 px，默认容纳约 3 个单位并行） */
+  roadWidth: number;
+}
+
 export interface MapData {
   id: string;
   name: string;
   image: string;
+  /** 全局默认道路总宽度（逻辑 px，容纳约 3 个单位并行） */
+  roadWidth?: number;
   coordinateSpace: {
     width: number;
     height: number;
@@ -65,6 +94,9 @@ export interface MapData {
     center?: [number,number][];
     left: [number, number][];
     right: [number, number][];
+    west?: [number, number][];
+    east?: [number, number][];
+    north?: [number, number][];
   };
   base: {
     x: number;
@@ -84,6 +116,7 @@ export interface MapData {
 }
 
 export interface LevelConfig {
+  daily?:number;
   stage?: number;
   difficulty?: number;
   id: string;
@@ -231,6 +264,9 @@ export interface FacilitiesBundleConfig {
   superweapons: Record<SuperweaponType, SuperweaponConfig>;
 }
 
+export type PrismNetworkMode = 'global' | 'proximity';
+export type PrismDynamicRole = 'idle' | 'active' | 'support';
+
 export interface BalanceConfig {
   wave: {
     firstWaveDelay: number;
@@ -259,6 +295,10 @@ export interface BalanceConfig {
     baseDamage: number;
     attackInterval: number;
     feederBonus: number;
+    /** 充能能量转化系数（默认 1.0 = 纯等比叠加 N/K；<1.0 如 0.65 = 加权衰减防后期爆炸） */
+    boostRate?: number;
+    /** 联动分组模式：'global' 全场联动 | 'proximity' BFS 邻近互联 */
+    networkMode?: PrismNetworkMode;
     maxFeeders: number;
     armorBonus: number;
   };
@@ -399,6 +439,14 @@ export interface TowerInstance {
   heroRange?: number;
   heroRespawnTimer?: number;
   isPrismMain?: boolean;
+  /** 动态联动角色：'active' 本轮开火主体 | 'support' 本轮空闲充能 | 'idle' 全网待机 */
+  prismRole?: PrismDynamicRole;
+  /** 所属光棱联动网络总塔数 N */
+  prismNetworkSize?: number;
+  /** 本轮同时开火的攻击主体数量 K */
+  prismActiveCount?: number;
+  /** 充能态指向的最近攻击主体 slotId */
+  prismSupportTargetId?: string;
   linkedFeeders: string[];
   prismMultiplier: number;
   lastTargetPos?: Point2D;
@@ -412,6 +460,7 @@ export interface EnemyInstance {
   link?:number;
   reflectAt?:number;
   lastHit?:number;
+  stalledFor?:number;
   warnAt?:number;
   element?:ElementType;
   reactionAt?:number;
@@ -428,8 +477,33 @@ export interface EnemyInstance {
   damageType: DamageType;
   lane: LaneId;
   waypointIndex: number;
+  /** 连续横向偏移量（px，范围 [-roadHalfWidth + margin, +roadHalfWidth - margin]） */
+  lateralOffset?: number;
+  /** 兼容别名（与 lateralOffset 实时同步，供旧逻辑/测试读取） */
   roadOffset?:number;
+  homeOffset?:number;
+  /** 沿中心基准路径累计行进弧长（px，连续平滑插值驱动） */
+  pathDistance?: number;
   shiftAt?:number;
+  /** 移动状态机当前状态 */
+  moveState?: EnemyMoveState;
+  /** 地面或飞行通行域 */
+  unitDomain?: UnitDomain;
+  /** 飞行视觉升空高度（地图逻辑 px，地面单位为 0） */
+  flyHeight?: number;
+  /** 当前唯一主拦截者 ID（如 'commander' 或 'ally:12'），单地面怪同时至多 1 个主阻挡者 */
+  blockerId?: string;
+  /** 实时水平/垂直速度（px/s），驱动朝向翻转 */
+  vx?: number;
+  vy?: number;
+  /** 精确弧长进度 0.0 ~ 1.0 */
+  pathProgress?: number;
+  /** 距离终点城堡剩余弧长（px），供防御塔优先锁定最近终点敌人 */
+  remainingDistance?: number;
+  /** 独立眩晕计时器（秒） */
+  stunTimer?: number;
+  /** 多减速效果列表 */
+  slowEffects?: SlowEffect[];
   x: number;
   y: number;
   hp: number;
@@ -452,6 +526,10 @@ export interface EnemyInstance {
   hasteCooldownTimer: number;
   burnTimer: number;
   burnDps: number;
+  /** Visual-only source element of active burn/frost DoT ('fire' | 'ice'). */
+  burnElement?: 'fire' | 'ice';
+  /** Visual-only element of the most recent damaging hit (undefined = physical/neutral). */
+  lastHitElement?: ElementType | 'prism';
   slowTimer: number;
   slowRatio: number;
   freezeTimer: number;
@@ -541,6 +619,7 @@ export interface ZoneEffect {
 }
 
 export interface Projectile {
+  source?: string;
   uid: number;
   kind: 'cannon' | 'bolt' | 'frost' | 'star';
   x: number;
@@ -570,6 +649,8 @@ export interface WaveWarning {
 }
 
 export interface BreachInfo {
+  role?: number;
+  wars?: number[];
   wave: number;
   lane: LaneId;
   enemyId: EnemyId;
@@ -582,7 +663,7 @@ export interface GameSettings {
   speedMultiplier: 1 | 2;
 }
 
-export type BurstStyle = 'summon' | 'fire' | 'ice' | 'poison' | 'dark';
+export type BurstStyle = 'ascend' | 'sigil' | 'summon' | 'fire' | 'ice' | 'poison' | 'dark';
 
 export type VfxEvent =
   | {type:'sound';key:string;priority:number}
@@ -631,6 +712,81 @@ export type VfxEvent =
       text: string;
       colorHex: string;
       important?: boolean;
+    }
+  | {
+      type: 'wave_call';
+      x: number;
+      y: number;
+    }
+  | {
+      type: 'tower_build';
+      slotId: string;
+      facility: FacilityType;
+      x: number;
+      y: number;
+      element?: ElementType;
+    }
+  | {
+      type: 'tower_upgrade';
+      slotId: string;
+      facility: FacilityType;
+      x: number;
+      y: number;
+      level: number;
+    }
+  | {
+      type: 'tower_sell';
+      x: number;
+      y: number;
+      refund: number;
+      facility: FacilityType;
+    }
+  | {
+      type: 'tower_fire';
+      slotId: string;
+      facility: FacilityType;
+      x: number;
+      y: number;
+      targetX: number;
+      targetY: number;
+      element?: ElementType;
+    }
+  | {
+      type: 'unit_hit';
+      uid: number;
+      x: number;
+      y: number;
+      damage: number;
+      isCrit: boolean;
+      heavy: boolean;
+      armor: number;
+      frozen: boolean;
+      element?: ElementType | 'prism';
+      isDot?: boolean;
+    }
+  | {
+      type: 'unit_death';
+      uid: number;
+      x: number;
+      y: number;
+      role?: number;
+      isBoss?: boolean;
+      elite?: boolean;
+      element?: ElementType | 'prism';
+      gold: number;
+    }
+  | {
+      type: 'element_reaction';
+      kind: 'steam' | 'electro_frost' | 'toxic_fire' | 'dark_devour';
+      x: number;
+      y: number;
+    }
+  | {
+      type: 'boss_enter';
+      name: string;
+      x: number;
+      y: number;
+      isBoss: boolean;
     }
   | {
       type: 'screen_shake';

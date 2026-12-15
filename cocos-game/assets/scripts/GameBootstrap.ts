@@ -6,13 +6,13 @@ import {
 import {
   _decorator, AudioClip, AudioSource, profiler,
   Color,
-  Component,
+  Component, BlockInputEvents,
   EventTouch,
   Graphics,
   JsonAsset,
   Label,
   Node,
-  ResolutionPolicy, Rect,
+  ResolutionPolicy, Rect, Size,
   resources,
   screen,
   SpriteFrame,
@@ -33,7 +33,7 @@ import {
   LevelsBundleConfig,
   MapData,
 } from './config/GameTypes';
-import {battlefield} from './core/Campaign';
+import {battlefield,scenario,today} from './core/Campaign';
 import { GameState } from './core/GameState';
 import { dist } from './core/MathUtils';
 import { DouyinPlatform } from './platform/DouyinPlatform';
@@ -46,6 +46,8 @@ const { ccclass } = _decorator;
 
 @ccclass('GameBootstrap')
 export class GameBootstrap extends Component {
+  private preloadBattle!:()=>Promise<void>;
+  private battleReady: Promise<void> = Promise.resolve();
   private loadingNode: Node | null = null;
   private loadingLabel: Label | null = null;
   private touchLayer: Node | null = null;
@@ -66,6 +68,13 @@ export class GameBootstrap extends Component {
   };
 
   protected onLoad(): void {
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).__TD_RUNTIME__ = {
+        getState: () => this.gameState,
+        getRenderer: () => this.renderer,
+        getHud: () => this.hud,
+      };
+    }
     ensureUILayerRecursive(this.node);
     this.applyResponsiveResolution();
     screen.on('window-resize', this.onViewportResized);
@@ -81,6 +90,7 @@ export class GameBootstrap extends Component {
   }
 
   protected onDestroy(): void {
+    this.assets?.art.get('current-land')?.decRef();
     screen.off('window-resize', this.onViewportResized);
     view.off('canvas-resize', this.onViewportResized);
   }
@@ -93,6 +103,7 @@ export class GameBootstrap extends Component {
 
   private buildLoadingOverlay(): void {
     const n = createUINode('LoadingOverlay', 720, 1280);
+    n.addComponent(BlockInputEvents);
     const g = n.addComponent(Graphics);
     g.fillColor = new Color(14, 20, 34, 255);
     g.fillRect(-360, -640, 720, 1280);
@@ -144,16 +155,11 @@ export class GameBootstrap extends Component {
     const facilitySprites = new Map<string, SpriteFrame>();
 
     const tasks: Promise<void>[] = [];
+
     const sounds=new Map<string,AudioClip>();
     const output=this.node.addComponent(AudioSource);
-    tasks.push(new Promise<void>(resolve=>resources.loadDir('sfx',AudioClip,(err,clips)=>{
-      if(err)console.warn('战斗音效未加载',err);
-      else for(const clip of clips)sounds.set(clip.name,clip);
-      resolve();
-    })));
-    let mapSprite!: SpriteFrame;
     const art=new Map<string,SpriteFrame>();
-    for(const key of ['icons0','icons1','icons2','icons3','troops','props','world','forest']){
+    for(const key of ['icons0','icons1','icons2','icons3','troops','props','world']){
       tasks.push(this.loadSpriteFrame('art/'+key).then(sheet=>{
         art.set(key,sheet);
         const grid=key.startsWith('icons')?6:key==='troops'||key==='props'?4:0;
@@ -165,20 +171,19 @@ export class GameBootstrap extends Component {
         }
       }));
     }
-    let meadow!:SpriteFrame;
-    tasks.push(this.loadSpriteFrame("maps/twin-fork-bridges/meadow").then(frame=>{meadow=frame;}));
+    for (const key of ['home-bg', 'world-frost', 'world-volcano', 'world-void']) {
+      tasks.push(
+        this.loadSpriteFrame('art/' + key)
+          .then((sf) => {
+            art.set(key, sf);
+          })
+          .catch(() => {
+            // Optional lobby world art falls back cleanly to world map if missing
+          }),
+      );
+    }
     let heroAnims!: AnimManifest;
     let enemyAnims!: AnimManifest;
-
-    const mapImgPath = ConfigStore.mapData.image.replace(/\.png$/, '');
-    const resolvedMapPath = mapImgPath.includes('/')
-      ? mapImgPath
-      : `maps/${ConfigStore.mapData.id}/${mapImgPath}`;
-    tasks.push(
-      this.loadSpriteFrame(resolvedMapPath).then((sf) => {
-        mapSprite = sf;
-      }),
-    );
 
     tasks.push(
       this.loadAsset<JsonAsset>('heroes/animations', JsonAsset).then((j) => {
@@ -207,75 +212,117 @@ export class GameBootstrap extends Component {
       );
     }
 
-    for (const cfg of Object.values(ConfigStore.enemies)) {
-      for (const path of [
-        cfg.sprites.idle,
-        cfg.sprites.move,
-        cfg.sprites.attack,
-        cfg.sprites.hit,
-        cfg.sprites.down,
-      ]) {
-        tasks.push(
-          this.loadSpriteFrame(path).then((sf) => {
-            enemySprites.set(path, sf);
-          }),
-        );
-      }
-    }
-
-    const facilityIds = [
-      'barracks',
-      'prism',
-      ...ConfigStore.elementTypes.map((type) => `matrix-${type}`),
-      ...ConfigStore.superweaponTypes.map((type) => `superweapon-${type}`),
-    ];
-    for (const id of facilityIds) {
-      tasks.push(this.loadSpriteFrame(`facilities/${id}`).then((frame) => {
-        facilitySprites.set(id, frame);
-      }));
-    }
-
     const heroRigParts = new Map<HeroId, Map<HeroRigPart, SpriteFrame>>();
-    for (const hid of ConfigStore.heroIds) {
-      const partMap = new Map<HeroRigPart, SpriteFrame>();
-      heroRigParts.set(hid, partMap);
-      for (const part of HERO_RIG_PARTS) {
-        const fileName = getHeroRigPartFileName(hid, part);
-        tasks.push(
-          this.loadSpriteFrame(`heroes/${hid}/rig/${fileName}`).then((frame) => {
-            partMap.set(part, frame);
-          }),
-        );
-      }
-    }
-
     await Promise.all(tasks);
-
-    // Movement clips may reference additional frames beyond the original unit config.
-    const moveLoads: Promise<void>[] = [];
-    const groups = [
-      { units: heroAnims.heroes ?? [], frames: heroSprites },
-      { units: enemyAnims.enemies ?? [], frames: enemySprites },
-    ];
-    for (const { units, frames } of groups) {
-      const paths = new Set(units.flatMap((unit) =>
-        Object.values(unit.clips).flatMap(clip=>clip.frames.map(frame=>frame.sprite.replace(/\.png$/, ''))),
-      ));
-      for (const path of paths) {
-        if (frames.has(path)) continue;
-        moveLoads.push(this.loadSpriteFrame(path).then((frame) => {
-          frames.set(path, frame);
-        }));
+    this.preloadBattle=async()=>{
+      const tasks:Promise<void>[]=[];
+      tasks.push(this.loadSpriteFrame('art/pasture').then(sheet=>{
+        for(let i=0;i<16;i++){
+          const frame=new SpriteFrame();
+          frame.reset({texture:sheet.texture,rect:new Rect(i%4*96,Math.floor(i/4)*96,96,96)});
+          art.set('pasture-'+i,frame);
+        }
+      }));
+      tasks.push(new Promise<void>(resolve=>resources.loadDir('sfx',AudioClip,(err,clips)=>{
+        if(err)console.warn('战斗音效未加载',err);
+        else for(const clip of clips)sounds.set(clip.name,clip);
+        resolve();
+      })));
+      for (const cfg of Object.values(ConfigStore.enemies)) {
+        for (const path of [
+          cfg.sprites.idle,
+          cfg.sprites.move,
+          cfg.sprites.attack,
+          cfg.sprites.hit,
+          cfg.sprites.down,
+        ]) {
+          tasks.push(
+            this.loadSpriteFrame(path).then((sf) => {
+              enemySprites.set(path, sf);
+            }),
+          );
+        }
       }
-    }
-    await Promise.all(moveLoads);
+
+      const facilityIds = [
+        'barracks',
+        'prism',
+        ...ConfigStore.elementTypes.map((type) => `matrix-${type}`),
+        ...ConfigStore.superweaponTypes.map((type) => `superweapon-${type}`),
+      ];
+      for (const id of facilityIds) {
+        tasks.push(this.loadSpriteFrame(`facilities/${id}`).then((frame) => {
+          facilitySprites.set(id, frame);
+        }));
+        tasks.push(this.loadSpriteFrame(`facilities/layers/${id}-base`).then((frame) => {
+          facilitySprites.set(`${id}-base`, frame);
+        }).catch(() => {}));
+        tasks.push(this.loadSpriteFrame(`facilities/layers/${id}-part`).then((frame) => {
+          facilitySprites.set(`${id}-part`, frame);
+        }).catch(() => {}));
+      }
+
+      for (const hid of ConfigStore.heroIds) {
+        const partMap = new Map<HeroRigPart, SpriteFrame>();
+        heroRigParts.set(hid, partMap);
+        for (const part of HERO_RIG_PARTS) {
+          const fileName = getHeroRigPartFileName(hid, part);
+          tasks.push(
+            this.loadSpriteFrame(`heroes/${hid}/rig/${fileName}`).then((frame) => {
+              partMap.set(part, frame);
+            }),
+          );
+        }
+      }
+
+      await Promise.all(tasks);
+
+      // Movement clips may reference additional frames beyond the original unit config.
+      const moveLoads: Promise<void>[] = [];
+      const groups = [
+        { units: heroAnims.heroes ?? [], frames: heroSprites },
+        { units: enemyAnims.enemies ?? [], frames: enemySprites },
+      ];
+      for (const { units, frames } of groups) {
+        const paths = new Set(units.flatMap((unit) =>
+          Object.values(unit.clips).flatMap(clip=>clip.frames.map(frame=>frame.sprite.replace(/\.png$/, ''))),
+        ));
+        for (const path of paths) {
+          if (frames.has(path)) continue;
+          moveLoads.push(this.loadSpriteFrame(path).then((frame) => {
+            frames.set(path, frame);
+          }));
+        }
+      }
+      await Promise.all(moveLoads);
+      // Share the atlas texture across every clip (move, attack, down, hit) of the same species.
+      for(const unit of enemyAnims.enemies??[]){
+        for(const clip of Object.values(unit.clips)){
+          for(const pose of clip.frames){
+            if(pose.cell===undefined)continue;
+            const key=pose.sprite.replace(/\.png$/,'');
+            const cellKey=key+'#'+pose.cell;
+            if(enemySprites.has(cellKey))continue;
+            const sheet=enemySprites.get(key);
+            if(!sheet)continue;
+            const frame=new SpriteFrame();
+            const rect=new Rect(pose.cell%4*160,Math.floor(pose.cell/4)*192,160,192);
+            frame.reset({texture:sheet.texture,rect,originalSize:new Size(160,192)});
+            enemySprites.set(cellKey,frame);
+          }
+        }
+      }
+    };
+    this.battleReady=this.preloadBattle();
+    void this.battleReady.catch(err=>console.error('战斗资源预加载失败',err));
 
     this.assets = {
+      ready:this.battleReady,
       play:(key,volume)=>{
         const clip=sounds.get(key);
         if(clip)output.playOneShot(clip,volume);
       },
-      mapSprite, meadow,art,
+      art,
       heroSprites,
       enemySprites,
       weaponSprites,
@@ -317,6 +364,9 @@ export class GameBootstrap extends Component {
 
     const { width, height } = ConfigStore.mapData.coordinateSpace;
     this.renderer = new BattleRenderer(this.node, this.assets, width, height);
+    this.renderer.onComboBanner = (text) => this.hud?.showComboBanner(text);
+    this.renderer.onBossEnter = (name, isBoss) => this.hud?.showBossBanner(name, isBoss);
+    this.renderer.onGoldCoins = (sx, sy, count) => this.hud?.spawnGoldCoins(sx, sy, count);
 
     const touchNode = createUINode('BattlefieldTouchLayer', 720, 1280);
     touchNode.on(Node.EventType.TOUCH_END, (e: EventTouch) =>
@@ -348,23 +398,29 @@ export class GameBootstrap extends Component {
       onConfirmBarracksHero: (slotId, heroId) => {
         if (this.gameState?.buildTower(slotId, 'barracks', heroId)) {
           this.inputMode = { type: 'normal' };
-          this.selectedSlotId = slotId;
-          // The squad marches to its initial road post immediately.
+          this.selectedSlotId = null;
+          this.hud?.closeRadial();
         }
       },
       onUpgradeTower: (slotId) => {
         this.gameState?.upgradeTower(slotId);
+        this.selectedSlotId = null;
+        this.hud?.closeRadial();
       },
       onSetPrismMain: (slotId) => {
         this.gameState?.setPrismMain(slotId);
+        this.selectedSlotId = null;
+        this.hud?.closeRadial();
       },
       onSellTower: (slotId) => {
         this.gameState?.sellTower(slotId);
         this.selectedSlotId = null;
+        this.hud?.closeRadial();
       },
       onCancelMode: () => {
         this.inputMode = { type: 'normal' };
         this.selectedSlotId = null;
+        this.hud?.closeRadial();
       },
       onRetrySameCommander: () => {
         if (this.lastLevel) {
@@ -372,28 +428,72 @@ export class GameBootstrap extends Component {
         }
       },
       onOpenMenu: () => {
+        this.hud?.saveProgress();
         this.inputMode = { type: 'normal' };
         this.hud?.showMenuModal();
       },
     });
 
-    this.hud.showMenuModal();
+    const previewStage =
+      typeof window !== 'undefined' && window.location?.search
+        ? Number(new URLSearchParams(window.location.search).get('previewStage'))
+        : 0;
+    if (Number.isInteger(previewStage) && previewStage >= 1 && previewStage <= 15) {
+      void this.startMatch(scenario(previewStage, 0), this.lastCommander);
+    } else {
+      this.hud.showHomeScreen();
+    }
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).__TD_RUNTIME__ = {
+        getState: () => this.gameState,
+        getRenderer: () => this.renderer,
+        getHud: () => this.hud,
+      };
+    }
     ensureUILayerRecursive(this.node);
   }
 
-  private startMatch(level: LevelConfig, commander: HeroId): void {
+  private async startMatch(level: LevelConfig, commander: HeroId): Promise<void> {
+    if(level.daily!==undefined&&level.daily!==today()){this.hud?.showMenuModal();return;}
+    this.gameState=null;
+    this.buildLoadingOverlay();
+    let terrain:SpriteFrame;
+    try{
+      [terrain]=await Promise.all([this.loadSpriteFrame('art/land-'+(level.stage??5)),this.battleReady]);
+    }
+    catch{
+      if(!this.isValid)return;
+      if(this.loadingLabel)this.loadingLabel.string='战斗资源加载失败，点击重试';
+      this.loadingNode?.once(Node.EventType.TOUCH_END,()=>{
+        this.loadingNode?.destroy();
+        this.battleReady=this.preloadBattle();
+        if(this.assets)this.assets.ready=this.battleReady;
+        void this.startMatch(level,commander);
+      });
+      return;
+    }
+    if(!this.isValid)return;
+    this.loadingNode?.destroy();
+    this.loadingNode=null;
     this.lastLevel = level;
     this.lastCommander = commander;
     this.inputMode = { type: 'normal' };
     this.selectedSlotId = null;
 
+    const art=this.assets!.art;
+    const previous=art.get('current-land');
+    if(terrain!==previous){
+      terrain.addRef();art.set('current-land',terrain);
+      if(previous)this.scheduleOnce(()=>previous.decRef(),0);
+    }
     this.renderer?.reset();
+    this.hud?.setPaused(false);
     const progress=this.hud!.progress;
     const resume=level.difficulty===3?progress.checkpoint:undefined;
-    if(resume)commander=JSON.parse(resume).data.commander.heroId;
+    if(resume)commander=GameState.readCheckpoint(resume).data.commander.heroId;
     this.lastCommander=commander;
     this.gameState = new GameState(level,battlefield(ConfigStore.mapData,level.stage!),commander,{
-      profile:progress,resume,save:p=>DouyinPlatform.setStorage('forest-v2',p),
+      profile:progress,resume,save:()=>this.hud!.saveProgress(),
     });
     this.gameState.soundOn=DouyinPlatform.getStorage('forest-sound',true);
   }
@@ -425,19 +525,34 @@ export class GameBootstrap extends Component {
     }
 
     if (facility === 'barracks') {
-      this.hud.showBarracksPickerModal(this.gameState, slotId);
+      const slot = this.gameState.mapData.towerSlots.find((s) => s.id === slotId);
+      const anchor = slot && this.renderer ? this.renderer.mapToScreen(slot.x, slot.y) : undefined;
+      this.hud.showBarracksPickerModal(this.gameState, slotId, anchor);
       return;
     }
 
     if (this.gameState.buildTower(slotId, facility)) {
       this.inputMode = { type: 'normal' };
-      this.selectedSlotId = slotId;
+      this.selectedSlotId = null;
+      this.hud.closeRadial();
     }
   }
 
   private handleToggleSkillAim(): void {
     if (!this.gameState || this.gameState.phase !== 'playing') return;
-    if (this.gameState.commander.skillCooldownTimer > 0) return;
+    const cmd = this.gameState.commander;
+    if (cmd.respawnTimer > 0 || cmd.skillCooldownTimer > 0) return;
+    const mpCost = ConfigStore.getHero(cmd.heroId).commanderStats.skillMpCost;
+    if (cmd.mp < mpCost) {
+      this.gameState.vfxQueue.push({
+        type: 'floating_text',
+        x: cmd.x,
+        y: cmd.y - 44,
+        text: `蓝量不足(需${mpCost})`,
+        colorHex: '#90CAF9',
+      });
+      return;
+    }
 
     if (this.inputMode.type === 'aim_commander_skill') {
       this.inputMode = { type: 'normal' };
@@ -480,6 +595,7 @@ export class GameBootstrap extends Component {
     if (!mapPt) {
       return;
     }
+    this.hud.closeLanePreview();
 
     if(this.inputMode.type==='rally'||this.inputMode.type==='tech'){
       const ok=this.inputMode.type==='rally'?this.gameState.setRally(this.inputMode.slotId,mapPt.x,mapPt.y,this.inputMode.group):
@@ -501,7 +617,19 @@ export class GameBootstrap extends Component {
     );
 
     if (tappedSlot) {
+      if (this.hud.isRadialOpen() && this.selectedSlotId === tappedSlot.id) {
+        this.hud.closeRadial();
+        this.selectedSlotId = null;
+        return;
+      }
       this.onTowerSlotTap(tappedSlot.id);
+      return;
+    }
+
+    // Tapping outside an open radial ring dismisses the ring cleanly without interrupting commander position
+    if (this.hud.isRadialOpen()) {
+      this.hud.closeRadial();
+      this.selectedSlotId = null;
       return;
     }
 
@@ -512,24 +640,28 @@ export class GameBootstrap extends Component {
   private onTowerSlotTap(slotId: string): void {
     const state = this.gameState;
     const hud = this.hud;
-    if (!state || !hud || hud.isModalOpen() || state.phase !== 'playing') return;
+    const renderer = this.renderer;
+    if (!state || !hud || !renderer || hud.isModalOpen() || state.phase !== 'playing') return;
 
+    const slot = state.mapData.towerSlots.find((s) => s.id === slotId);
+    const anchor = slot ? renderer.mapToScreen(slot.x, slot.y) : { x: 0, y: 0 };
     this.selectedSlotId = slotId;
     if (state.getTowerAtSlot(slotId)) {
-      hud.showTowerActionModal(state, slotId);
+      hud.showTowerActionModal(state, slotId, anchor);
     } else {
-      hud.showSlotBuildModal(state, slotId);
+      hud.showSlotBuildModal(state, slotId, anchor);
     }
   }
 
   protected update(dt: number): void {
+    this.hud?.tickLobby(dt);
     if (!this.gameState || !this.renderer || !this.hud) {
       return;
     }
+    if (this.hud.isModalOpen() || this.hud.isPaused()) return;
     const before = this.gameState.elapsedTime;
-    if (!this.hud.isModalOpen()) {
-      this.gameState.update(dt);
-    }
+    this.gameState.update(dt);
+    this.renderer.quality.sample(dt,this.gameState.progress.quality);
     this.renderer.render(
       this.gameState,
       this.inputMode,

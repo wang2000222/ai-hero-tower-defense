@@ -30,7 +30,7 @@ function boot(cc,modules,keys){
   const frames=new Map();
   const raw=Object.create(cc);
   const loadImage=key=>{
-    const file='raw/'+key+((key.endsWith('/meadow')||key.startsWith('art/')&&key!=='art/props')?'.jpg':'.png');
+    const file='raw/'+key+((key.endsWith('/meadow')||key.startsWith('art/')&&key!=='art/props'&&key!=='art/pasture')?'.jpg':'.png');
     if(!frames.has(file))frames.set(file,new Promise((ok,fail)=>{
       const img=new Image();
       img.onload=()=>{
@@ -47,6 +47,7 @@ function boot(cc,modules,keys){
   };
   Object.defineProperty(raw,'resources',{value:{
     load(key,Type,callback){
+      if(Type===cc.EffectAsset){callback(new Error('EffectAsset runtime fallback'));return;}
       const task=Type===cc.JsonAsset?fetch('raw/'+key+'.json').then(r=>r.json()).then(json=>({json})):loadImage(key.replace(/\/spriteFrame$/,''));
       task.then(asset=>callback(null,asset),callback);
     },
@@ -74,6 +75,7 @@ function boot(cc,modules,keys){
     return exports;
   }
   cc.cclegacy._RF.push({},'a1b2cPUERFCIoMzAAAAAAAB','GameBootstrap',undefined);
+  window.__TD_CC__=cc;
   try{load('GameBootstrap');}finally{cc.cclegacy._RF.pop();}
 }
 fs.writeFileSync(path.join(out,'assets/main/index.js'),

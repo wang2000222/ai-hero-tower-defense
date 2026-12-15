@@ -1,9 +1,9 @@
 import {distToSegment} from './MathUtils';
-import { EnemyId, LevelConfig, MapData } from '../config/GameTypes';
+import { EnemyId, LaneId, LevelConfig, MapData } from '../config/GameTypes';
 
 export const chapters = [
   [
-    "林间小径 · S形草地",
+    "林间小径 · 单路S形草地",
     "先锋·狂暴号令",
     "守弯道，练习集火",
     5,
@@ -11,31 +11,31 @@ export const chapters = [
     1
   ],
   [
-    "蛛网密林 · 环路",
+    "蛛网密林 · 双源夹击",
     "蛛母·孵化蛛群",
-    "在出口二次拦截",
+    "北路与东侧林道同步布防",
     6,
     180,
     1
   ],
   [
-    "木盾营地 · U形栅栏",
+    "木盾营地 · 双路折返",
     "铁壁队长·群盾",
-    "绕开正面减伤",
+    "分守左右营垒折返道",
     6,
     240,
     2
   ],
   [
-    "溪流哨站 · 独木桥",
+    "溪流哨站 · 双源独木桥",
     "鹰眼射手·箭雨",
-    "移出预警区",
+    "桥前汇流口集火",
     7,
     300,
     2
   ],
   [
-    "双岔古桥 · 左右汇流",
+    "双岔古桥 · 双桥汇流",
     "雷鸣萨满·图腾",
     "分路布防或守汇流口",
     8,
@@ -43,81 +43,81 @@ export const chapters = [
     3
   ],
   [
-    "碎石峡谷 · 岩壁长道",
+    "碎石峡谷 · 三源岩道",
     "破岩巨人·震地",
-    "排成贯穿火线",
+    "提防西侧矿洞突袭",
     8,
     480,
     3
   ],
   [
-    "狼嚎山谷 · 三岔口",
+    "狼嚎山谷 · 三桥溪谷",
     "银牙狼王·召狼",
-    "预留机动兵",
+    "三桥来袭预留机动兵",
     9,
     560,
     4
   ],
   [
-    "奔袭平原 · 双长路",
+    "奔袭平原 · 三路牧场",
     "血骑统领·冲锋",
-    "长枪拦截骑兵",
+    "封锁东侧乡道奇袭",
     9,
     650,
     4
   ],
   [
-    "瘟疫沼泽 · 浮桥毒池",
+    "瘟疫沼泽 · 四桥毒沼",
     "瘟疫蛛后·毒雾",
-    "切换驻守区",
+    "四座浮桥错位驻守",
     10,
     750,
     5
   ],
   [
-    "祭祀遗迹 · 交叉祭坛",
+    "祭祀遗迹 · 四源祭坛",
     "翡翠祭司·生命链接",
-    "先断治疗",
+    "卡死中央交叉祭坛先断治疗",
     10,
     850,
     5
   ],
   [
-    "爆裂矿洞 · 矿轨支路",
+    "爆裂矿洞 · 四井矿轨",
     "爆破王·延迟爆炸",
-    "提前远程点杀",
+    "四处矿井提前远程点杀",
     11,
     950,
     6
   ],
   [
-    "暗影森林 · 夜间暗道",
+    "暗影森林 · 五源夜袭",
     "夜幕刺客·分身",
-    "用范围技能揭露",
+    "东西林隙潜入，范围技能揭露",
     11,
     1100,
     6
   ],
   [
-    "王城外围 · 三城门",
+    "王城外围 · 五路围城",
     "投石王·巨石陨落",
-    "后排分散驻守",
+    "守住五道城郊大道交汇口",
     12,
     1250,
     7
   ],
   [
-    "巨魔要塞 · 回旋石墙",
+    "巨魔要塞 · 六源裂谷",
     "不死巨魔·复苏",
-    "保留爆发压制恢复",
+    "六路攻山保留爆发压制回复",
     13,
     1450,
     8
   ],
   [
-    "暴君王座 · 三路广场",
+    "暴君王座 · 六路决战",
     "禁卫长·王权守护",
-    "拆护卫后集火暴君",
+    "六向合围拆护卫后集火暴君",
     15,
     1800,
     10
@@ -176,23 +176,38 @@ export function scenario(stage:number, difficulty:number):LevelConfig {
     baseMaxHp:[20,15,10,20][difficulty],waves:[]};
 }
 type Path = [number,number][];
-// Control points in the same top-left map coordinates used for combat and selection.
+// 15 completely original, non-repetitive maps scaling cleanly from 1 enemy source (Stage 1)
+// up to 6 distinct enemy sources (Stages 14-15), with every stage from Stage 2 onward having >= 2 sources.
 const plans:Path[][]=[
-  [[[260,0],[260,260],[800,260],[800,455],[220,455],[220,820],[800,820],[800,1100],[520,1100]]],
-  [[[520,0],[520,200],[225,200],[225,860],[810,860],[810,410],[460,410],[460,650],[620,650],[620,1110],[520,1110]]],
-  [[[180,0],[180,990],[420,990],[420,300],[850,300],[850,1050],[520,1050]]],
+  // Stage 1 (1 source): Gentle sunlit S-winding forest trail
+  [[[260,0],[260,260],[800,260],[800,480],[220,480],[220,820],[800,820],[800,1090],[520,1130]]],
+  // Stage 2 (2 sources): Asymmetric northern spider hollow + eastern web forest flank
+  [[[310,0],[310,270],[185,430],[185,840],[520,990],[520,1140]],[[1052,320],[780,320],[620,560],[835,770],[520,990],[520,1140]]],
+  // Stage 3 (2 sources): Stepped goblin palisade camp twin switchback
+  [[[180,0],[180,760],[405,760],[405,1030],[520,1120]],[[865,0],[865,330],[615,330],[615,670],[855,670],[855,1030],[520,1120]]],
+  // Stage 4 (2 sources): Creekside outpost merging across wooden bridge + spinning waterwheel
   [[[155,0],[155,360],[520,360],[520,870],[300,870],[300,1110],[520,1110]],[[900,0],[900,360],[520,360],[520,870],[300,870],[300,1110],[520,1110]]],
-  [], // The original two-bridge illustration has hand-traced lanes.
-  [[[265,0],[265,300],[435,530],[435,940],[520,1080]],[[790,0],[790,300],[605,530],[605,940],[520,1080]]],
+  [], // Stage 5 (2 sources): The original two-bridge hand-painted illustration.
+  // Stage 6 (3 sources): Rocky ravine twin ridges + western mine-mouth tunnel breach
+  [[[240,0],[240,300],[410,540],[410,950],[520,1110]],[[820,0],[820,300],[630,540],[630,950],[520,1110]],[[0,540],[240,540],[410,720],[410,950],[520,1110]]],
+  // Stage 7 (3 sources): Three-bridge braided mountain stream valley
   [[[145,0],[145,345],[375,600],[175,890],[520,1120]],[[890,0],[890,345],[665,600],[875,890],[520,1120]],[[520,0],[520,360],[375,600],[665,860],[520,1120]]],
-  [[[220,0],[220,380],[375,535],[190,765],[190,1100],[520,1180]],[[850,0],[850,470],[680,650],[850,835],[850,1100],[520,1180]]],
-  [[[150,0],[150,320],[420,320],[420,680],[175,680],[175,1040],[520,1040]],[[870,0],[870,480],[660,480],[660,850],[880,850],[880,1040],[520,1040]]],
-  [[[185,0],[185,325],[840,870],[840,1060],[520,1160]],[[865,0],[865,325],[200,870],[200,1060],[520,1160]],[[520,0],[520,325],[720,525],[720,740],[520,935],[520,1160]]],
-  [[[190,0],[190,540],[520,540],[520,790],[220,790],[220,1100],[520,1100]],[[850,0],[850,790],[520,790],[520,1100]],[[520,0],[520,260],[335,260],[335,540],[520,540],[520,1100]]],
-  [[[210,0],[360,330],[195,660],[450,900],[520,1170]],[[835,0],[695,330],[860,660],[590,900],[520,1170]],[[520,0],[520,420],[350,590],[685,765],[520,1170]]],
-  [[[165,0],[165,800],[340,800],[340,1100],[520,1100]],[[880,0],[880,800],[705,800],[705,1100],[520,1100]],[[520,0],[520,1100]]],
-  [[[150,0],[150,1010],[900,1010],[900,450],[680,450],[680,780],[520,780],[520,1100]],[[890,0],[890,260],[370,260],[370,780],[520,780],[520,1100]],[[530,0],[530,570],[370,570],[370,780],[520,780],[520,1100]]],
-  [[[170,0],[170,350],[345,525],[180,690],[180,950],[520,1140]],[[880,0],[880,350],[695,525],[860,690],[860,950],[520,1140]],[[520,0],[520,1140]]],
+  // Stage 8 (3 sources): Farmland & windmill plains + eastern country road flank
+  [[[205,0],[205,390],[365,540],[185,775],[185,1090],[520,1170]],[[855,0],[855,460],[685,640],[855,830],[855,1090],[520,1170]],[[1052,640],[685,640],[515,820],[520,1170]]],
+  // Stage 9 (4 sources): Toxic swamp 4-bridge floating causeways
+  [[[285,0],[285,300],[420,300],[420,830],[320,1040],[520,1140]],[[895,0],[895,880],[520,1140]],[[585,0],[585,290],[660,420],[660,860],[520,1140]],[[0,375],[155,375],[155,920],[520,1140]]],
+  // Stage 10 (4 sources): Ancient diagonal altar crossroads + western temple corridor
+  [[[185,0],[185,325],[840,870],[840,1060],[520,1160]],[[865,0],[865,325],[200,870],[200,1060],[520,1160]],[[520,0],[520,320],[720,520],[720,730],[520,940],[520,1160]],[[0,585],[325,585],[520,940],[520,1160]]],
+  // Stage 11 (4 sources): Blasting mine complex with 3 upper shafts + eastern rail tunnel
+  [[[185,0],[185,535],[520,535],[520,790],[215,790],[215,1095],[520,1135]],[[860,0],[860,790],[520,790],[520,1135]],[[520,0],[520,260],[340,260],[340,535],[520,535],[520,1135]],[[1052,460],[860,460],[695,620],[695,970],[520,1135]]],
+  // Stage 12 (5 sources): Moonlit shadow woods with 3 canopy paths + twin east/west ambush trails
+  [[[185,0],[355,320],[185,655],[445,905],[520,1170]],[[860,0],[695,320],[865,655],[595,905],[520,1170]],[[520,0],[520,420],[355,595],[685,765],[520,1170]],[[0,480],[260,480],[185,655],[445,905],[520,1170]],[[1052,480],[785,480],[865,655],[595,905],[520,1170]]],
+  // Stage 13 (5 sources): Royal outskirts 5-road siege converging southward through village & windmill
+  [[[165,0],[165,780],[345,1040],[520,1140]],[[885,0],[885,780],[705,1040],[520,1140]],[[520,0],[520,520],[345,700],[520,900],[520,1140]],[[0,440],[345,440],[345,700],[345,1040],[520,1140]],[[1052,440],[705,440],[705,780],[705,1040],[520,1140]]],
+  // Stage 14 (6 sources): Troll stronghold 6-front canyon assault (3 north + upper west/east + lower-west tunnel)
+  [[[165,0],[165,375],[360,550],[170,840],[375,1060],[520,1150]],[[885,0],[885,375],[690,550],[880,840],[675,1060],[520,1150]],[[520,0],[520,390],[360,550],[690,770],[520,960],[520,1150]],[[0,375],[165,375],[360,550],[170,840],[375,1060],[520,1150]],[[1052,375],[885,375],[690,550],[880,840],[675,1060],[520,1150]],[[0,840],[170,840],[375,1060],[520,1150]]],
+  // Stage 15 (6 sources): Twilight tyrant throne grand 6-front star-plaza finale
+  [[[200,0],[200,320],[360,480],[200,660],[200,960],[520,1145]],[[850,0],[850,320],[690,480],[850,660],[850,960],[520,1145]],[[520,0],[520,1145]],[[0,480],[360,480],[520,660],[520,1145]],[[1052,480],[690,480],[520,660],[520,1145]],[[1052,920],[850,960],[520,1145]]],
 ];
 
 function roundCorners(points:Path):Path{
@@ -222,60 +237,55 @@ function roundCorners(points:Path):Path{
 
 export function battlefield(base:MapData,stage:number):MapData {
   if(stage===5)return base;
-  if(stage<=3||stage>=13){
-    // Normalized on the painted 1024x1536 keep illustration.
-    const project=([x,y]:[number,number]):[number,number]=>[x*1052/1024,y*1494/1536];
-    const goal=project([512,178]);
-    const left:Path=[[192,1027],[139,957],[92,875],[72,785],[83,668],[128,557],[205,480]];
-    const right:Path=left.map(([x,y])=>[1024-x,y]);
-    const start:Path=[[512,1494],[512,1027]];
-    const end:Path=[[512,480],[512,178]];
-    const circuit:Path=[...start,...left,...end];
-    const routes:Record<number,Path[]>={
-      1:[circuit],
-      2:[[[0,1027],...right,...end]],
-      3:[[[1024,1027],...left,...end]],
-      13:[[[0,1027],...left,...end],[[1024,1027],...right,...end],[...start,...end]],
-      14:[[[0,1027],...right,...end],[[1024,1027],...left,...end],[...start,...end]],
-      15:[[[0,1027],...left,...end],[[1024,1027],...right,...end],[...start,...right,...end]]
-    };
-    const lanes=routes[stage].map(points=>roundCorners(points.map(project)));
-    const pads:Path=[[375,350],[208,688],[670,614],[379,896],[628,865],[358,1156],[685,1137],[790,830],[286,555],[640,347],[295,791],[812,623],[352,679],[649,749]];
-    const order:Record<number,number[]>={
-      1:[0,1,2,3,4,5],2:[0,7,2,3,4,6,9],3:[0,1,8,3,4,5,10],
-      13:[0,1,2,3,4,5,6,7,8,9,10,11],14:[0,1,2,3,4,12,13,7,8,9,10,11],15:pads.map((_,i)=>i)
-    };
-    const towerSlots=order[stage].map((ix,i)=>{
-      const [x,y]=project(pads[ix]);return {id:'T'+(i+1),x,y,radius:45};
-    });
-    return {...base,id:'keep-'+stage,name:chapters[stage-1][0],towerSlots,base:{x:goal[0],y:goal[1],radius:43},
-      commander:{spawn:project([512,430]),navigation:{status:'keep',walkablePolygons:[[[61,254],[1000,254],[1000,1265],[61,1265]]]}},
-      enemyRoutes:{left:lanes[0],right:lanes[1]??lanes[0],center:lanes[2]}};
-  }
   const paths=plans[stage-1].map(p=>roundCorners([...p,[base.base.x,base.base.y]]));
   const count=[6,7,7,8,8,9,9,10,10,10,11,11,12,12,14][stage-1];
-  const anchors=[[520,460],[95,568],[955,568],[380,670],[675,755],[132,925],[920,940],[523,959],[345,850],[690,495],[90,720],[955,720],[341,1070],[710,1070]];
+  const anchors=[[520,410],[410,365],[95,568],[955,568],[380,670],[675,755],[132,925],[920,940],[523,959],[345,850],[690,495],[90,720],[955,720],[341,1070],[710,1070]];
   const towerSlots:MapData['towerSlots']=[];
-  const candidates:{x:number;y:number;distance:number}[]=[];
-  for(let y=245;y<=1145;y+=30)for(let x=77;x<985;x+=30){
-    let distance=Infinity;
-    for(const path of paths)for(let i=1;i<path.length;i++){
-      const [a,b]=path[i-1],[c,d]=path[i];
-      distance=Math.min(distance,distToSegment(x,y,a,b,c,d));
+  const collect=(minRoad:number,maxRoad:number)=>{
+    const out:{x:number;y:number;distance:number}[]=[];
+    for(let y=225;y<=1155;y+=28)for(let x=74;x<988;x+=28){
+      let distance=Infinity;
+      for(const path of paths)for(let i=1;i<path.length;i++){
+        const [a,b]=path[i-1],[c,d]=path[i];
+        distance=Math.min(distance,distToSegment(x,y,a,b,c,d));
+      }
+      if(distance>=minRoad&&distance<=maxRoad&&Math.hypot(x-520,y-1119)>96)out.push({x,y,distance});
     }
-    if(distance>=106&&distance<=190&&Math.hypot(x-520,y-1119)>100)candidates.push({x,y,distance});
+    return out;
+  };
+  const primary=collect(106,190),fallback=collect(82,215);
+  for(const [x,y] of anchors){
+    if(towerSlots.length>=count)break;
+    const score=(p:{x:number;y:number;distance:number})=>Math.hypot(x-p.x,y-p.y)+Math.abs(p.distance-136)*.4;
+    let spot=primary.filter(p=>towerSlots.every(t=>Math.hypot(t.x-p.x,t.y-p.y)>=132)).sort((a,b)=>score(a)-score(b))[0];
+    if(!spot)spot=fallback.filter(p=>towerSlots.every(t=>Math.hypot(t.x-p.x,t.y-p.y)>=114)).sort((a,b)=>score(a)-score(b))[0];
+    if(!spot)continue;
+    towerSlots.push({id:'T'+(towerSlots.length+1),x:spot.x,y:spot.y,radius:44});
   }
-  for(const [x,y] of anchors.slice(0,count)){
-    const score=(p:typeof candidates[number])=>Math.hypot(x-p.x,y-p.y)+Math.abs(p.distance-136)*.4;
-    const spot=candidates.filter(p=>towerSlots.every(t=>Math.hypot(t.x-p.x,t.y-p.y)>=132)).sort((a,b)=>score(a)-score(b))[0];
+  while(towerSlots.length<count){
+    const spot=fallback.filter(p=>towerSlots.every(t=>Math.hypot(t.x-p.x,t.y-p.y)>=108)).sort((a,b)=>b.distance-a.distance)[0];
     if(!spot)throw Error('No build location in stage '+stage);
     towerSlots.push({id:'T'+(towerSlots.length+1),x:spot.x,y:spot.y,radius:44});
   }
-  return {...base,id:'forest-'+stage,name:chapters[stage-1][0],towerSlots,
+  return {...base,id:'forest-'+stage,name:chapters[stage-1][0],roadWidth:96,towerSlots,
     commander:{...base.commander,navigation:{status:'forest',walkablePolygons:[[[44,90],[1008,90],[1008,1310],[44,1310]]]}},
-    enemyRoutes:{left:paths[0],right:paths[1]??paths[0],center:paths[2]}};
+    enemyRoutes:{
+      left:paths[0],
+      right:paths[1]??paths[0],
+      center:paths[2],
+      west:paths[3],
+      east:paths[4],
+      north:paths[5],
+    }};
 }
 export interface Profile {
+  discovered?:number[];
+  records?:number[];
+  combo?:number;
+  claimed?:string[];
+  dailyWin?:number;
+  dailyCount?:number;
+  quality?:'auto'|'high'|'low';
   stars:Record<string,number>; scrolls:number; best:number; milestones:number[];
   research?:number[][];
   tech:number[]; checkpoint?:string;
@@ -435,8 +445,70 @@ cards[2].push(
   "镜像防线","首座输出塔攻击额外产生70%溅射"
 );
 export const grades=['白银','黄金','虹彩'];
-export type Spawn = {time:number;role:number;right:boolean;elite?:boolean;boss?:boolean;extra?:boolean};
+export type Spawn = {time:number;role:number;right:boolean;lane?:LaneId;elite?:boolean;boss?:boolean;extra?:boolean;hpMult?:number};
+export const groups:Record<string,number[]>={
+      光绫:[2,16,17,18,19,101,102,116,117,118,200,204,212,213],
+      兵营:[1,11,12,13,14,15,110,111,112,113,114,115,208,209,210,211],
+      元素:[3,20,21,22,23,24,119,120,121,122,123,124,205,214,215,216,217,218],
+      统领:[28,29,30,31,103,129,130,131,202,222,223],
+      经济:[0,7,8,9,10,100,106,107,108,109,206,207],
+      超武:[25,26,27,125,126,127,128,219,220,221],
+      科技:[4,32,33,34,35,132,133,134,135,136,224,225,226],
+    };
+export const family=(id:number)=>Object.keys(groups).find(k=>groups[k].includes(id))??'通用';
+
+export const counters=['弯道补矩阵，覆盖密集杂兵','出口补减速，优先攻击最前排','光绫集火盾兵，侧面布塔','调统领靠近弓箭手','优先击杀萨满，避免群体加速','集中火力攻击高血量巨人','出口增设拦截，防止野狼突进','兵营堵路，后排补群攻','分散驻军，优先清毒蛛','优先击杀祭司，阻止群体治疗','提前集火爆破手','统领回防，拦截刺客','调统领突进投石手','集中火力压制巨魔回复','用光绫集火禁卫','技能留给暴君与护卫','优先摧毁加速图腾'];
+export const familyEffects:Record<string,string>={
+  光绫:'光绫直接伤害',兵营:'兵营与友军伤害',元素:'矩阵直接伤害',统领:'统领直接伤害',
+  科技:'科技冷却速度',超武:'超武冷却速度',经济:'每波额外金币'
+};
+export function familyCount(ids:number[],tag:string){
+  return ids.reduce((n,id)=>n+Number(family(id)===tag),0);
+}
+export function familyBonus(tag:string,n:number){
+  const tier=n>=4?2:n>=2?1:0;
+  return (tag==='经济'?[0,12,30]:[0,12,28])[tier];
+}
+export function today(ms=Date.now()){return Math.floor((ms+8*3600000)/86400000);}
+export const dailyRules=['轻装上阵 · 初始金币减少 15%','薄弱防线 · 基地仅 8 点生命','疾行军 · 敌军移速提高 12%'];
+export function dailyLevel(day=today()):LevelConfig{
+  const base=scenario(1+day%7,0);
+  return {...base,daily:day,id:'daily-'+day,name:'每日 · '+base.name,
+    subtitle:base.name+' · '+dailyRules[day%3],focusTip:'同日固定敌军与随机种子 · 首胜 30 卷轴',
+    startGold:day%3===0?Math.round(base.startGold*.85):base.startGold,
+    baseMaxHp:day%3===1?8:base.baseMaxHp};
+}
+export function achievements(p:Profile){
+  const stars=Object.values(p.stars);
+  return [
+    {id:'first',name:'初守林地',hint:'通关章节关卡',value:stars.length,goal:1,reward:10},
+    {id:'star',name:'坚不可摧',hint:'三星关卡',value:stars.filter(n=>n===3).length,goal:5,reward:25},
+    {id:'book',name:'森林调查员',hint:'发现敌军种类',value:p.discovered?.length??0,goal:12,reward:20},
+    {id:'combo',name:'势如破竹',hint:'最高连杀',value:p.combo??0,goal:30,reward:15},
+    {id:'endless',name:'不落要塞',hint:'无尽守住波数',value:p.best,goal:30,reward:40},
+    {id:'daily',name:'三日守望',hint:'不同日期挑战首胜',value:p.dailyCount??0,goal:3,reward:30}
+  ];
+}
+export function claim(p:Profile,id:string){
+  const a=achievements(p).find(x=>x.id===id);
+  if(!a||a.value<a.goal||p.claimed?.includes(id))return false;
+  (p.claimed??=[]).push(id);p.scrolls+=a.reward;return true;
+}
+export const workshop=[
+  ['破阵','精英和首领受到的伤害每级增加 4%'],
+  ['整备','统领、科技和超武冷却速度每级增加 4%'],
+  ['固守','驻守士兵生命上限每级增加 6%']
+];
 export class Campaign {
+  upgrades=[0,0,0];
+  purchases=0;
+  workshopCost(i:number){return 150+100*this.upgrades[i]+25*this.upgrades[i]**2;}
+  bonuses:Record<string,number>={};
+  refreshSets(){
+    for(const tag of Object.keys(groups)){
+      this.bonuses[tag]=familyBonus(tag,familyCount(this.used,tag));
+    }
+  }
   stage:number;
   difficulty:number;
   endless:boolean;
@@ -562,21 +634,25 @@ export class Campaign {
     let elites=this.endless?(this.slot===5?Math.min(5,1+Math.floor(this.round/2)):0):portion(Math.round(elite*[1,1.5,2][d]));
     if(elites&&this.war(26))elites++;
     const list:Spawn[]=[];
-    const count=Math.round(target*(this.war(24)?1.6:this.war(6)?1.2:1));
+    const rawCount=Math.round(target*(this.war(24)?1.6:this.war(6)?1.2:1));
+    // First 2 non-endless waves use fewer, slightly tougher enemies for clear readability (Stage 8 W1: ~22 vs 70).
+    const earlyScale = !this.endless && w === 1 ? 0.34 : !this.endless && w === 2 ? 0.58 : 1;
+    const count = earlyScale < 1 ? Math.max(8, Math.min(25, Math.round(rawCount * earlyScale))) : rawCount;
+    const hpMult = earlyScale < 1 ? Math.min(2, rawCount / count) : 1;
     this.regular=count;this.bounty=0;
     this.budget=this.endless?(this.boss?150:elites?100:75)+Math.min(25,this.round*5):Math.round(70+this.stage*6+w*3);
     const groups=[[0,0,2,3,9],[1,6,1,7,0],[0,0,2,10,0],[0,13,9,14,0],[0,4,5,7,2]];
     const pack=groups[this.endless?[0,1,0,4,3,2,3,1,4,4][this.slot-1]:Math.floor(this.roll(w,4)*5)];
     // Ease new lanes in over the first three waves without lowering the total count.
     const ramp=this.endless?1:Math.max(0,1-(w-1)/3);
-    const gap=Math.max(.12,Math.min(.85,(16+10*d*ramp)/count))*(this.war(11)?.85:1);
+    const gap=Math.max(.22,Math.min(1.0,(16+10*d*ramp)/count))*(this.war(11)?.85:1);
     for(let i=0;i<count;i++){
       let role=i%10<7?0:pack[i%5];
       if(role>=this.stage)role=i%this.stage;
       if(i%13===0)role=this.stage-1;
-      if(!this.endless&&w===1&&i%5!==0)role=0;
+      if(!this.endless&&w===1&&i%4!==0)role=0;
       if(this.war(21)&&i%10===1)role=11;
-      list.push({role,time:i*gap,right:this.stage>3&&Math.floor(i/5+w)%2===0});
+      list.push({role,time:i*gap,right:this.stage>3&&Math.floor(i/5+w)%2===0,hpMult});
     }
     const extra=(role:number,time:number,right=false)=>list.push({role,time,right,extra:true});
     if((this.war(14)&&w%2===0)||this.event===4)extra(16,1,this.stage>3&&w%2===0);
@@ -595,6 +671,17 @@ export class Campaign {
   }
   settle(p:Profile,level:LevelConfig,hp:number,unhurt:boolean,final:boolean){
     if(this.mode==='done')return;
+    if(level.daily!==undefined){
+      if(final){
+        const win=hp>0&&this.completed===this.total;
+        if(win&&(p.dailyWin??-1)<level.daily&&level.daily===today()){
+          p.dailyWin=level.daily;p.dailyCount=(p.dailyCount??0)+1;
+          this.earned=30;p.scrolls+=30;
+        }
+        this.mode='done';
+      }
+      return;
+    }
     if(this.endless){
       const n=this.completed;
       const reward=Math.min(150,Math.floor(n/5)*10+Math.floor(n/10)*15);

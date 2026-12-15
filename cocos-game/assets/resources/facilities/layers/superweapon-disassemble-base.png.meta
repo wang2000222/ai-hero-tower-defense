@@ -1,0 +1,135 @@
+{
+  "ver": "1.0.27",
+  "importer": "image",
+  "imported": true,
+  "uuid": "229b134e-0124-5c32-9d27-202ce62f5167",
+  "files": [
+    ".json",
+    ".png"
+  ],
+  "subMetas": {
+    "6c48a": {
+      "importer": "texture",
+      "id": "6c48a",
+      "name": "texture",
+      "userData": {
+        "wrapModeS": "clamp-to-edge",
+        "wrapModeT": "clamp-to-edge",
+        "minfilter": "linear",
+        "magfilter": "linear",
+        "mipfilter": "none",
+        "anisotropy": 0,
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "229b134e-0124-5c32-9d27-202ce62f5167",
+        "visible": false
+      },
+      "ver": "1.0.22",
+      "imported": true,
+      "uuid": "229b134e-0124-5c32-9d27-202ce62f5167@6c48a",
+      "files": [
+        ".json"
+      ],
+      "subMetas": {},
+      "displayName": "superweapon-disassemble-base"
+    },
+    "f9941": {
+      "importer": "sprite-frame",
+      "id": "f9941",
+      "name": "spriteFrame",
+      "userData": {
+        "trimType": "auto",
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": -0.5,
+        "offsetY": -28.5,
+        "trimX": 24,
+        "trimY": 85,
+        "width": 271,
+        "height": 271,
+        "rawWidth": 320,
+        "rawHeight": 384,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "229b134e-0124-5c32-9d27-202ce62f5167@6c48a",
+        "atlasUuid": "",
+        "vertices": {
+          "rawPosition": [
+            -135.5,
+            -135.5,
+            0,
+            135.5,
+            -135.5,
+            0,
+            -135.5,
+            135.5,
+            0,
+            135.5,
+            135.5,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            24,
+            299,
+            295,
+            299,
+            24,
+            28,
+            295,
+            28
+          ],
+          "nuv": [
+            0.075,
+            0.07291666666666667,
+            0.921875,
+            0.07291666666666667,
+            0.075,
+            0.7786458333333334,
+            0.921875,
+            0.7786458333333334
+          ],
+          "minPos": [
+            -135.5,
+            -135.5,
+            0
+          ],
+          "maxPos": [
+            135.5,
+            135.5,
+            0
+          ]
+        }
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "uuid": "229b134e-0124-5c32-9d27-202ce62f5167@f9941",
+      "files": [
+        ".json"
+      ],
+      "subMetas": {},
+      "displayName": "superweapon-disassemble-base"
+    }
+  },
+  "userData": {
+    "type": "sprite-frame",
+    "fixAlphaTransparencyArtifacts": true,
+    "hasAlpha": true,
+    "redirect": "229b134e-0124-5c32-9d27-202ce62f5167@6c48a",
+    "compressSettings": {}
+  }
+}

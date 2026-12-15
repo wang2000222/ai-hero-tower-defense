@@ -53,6 +53,7 @@ export class DouyinPlatform {
   }
 
   public static getStorage<T>(key: string, fallback: T): T {
+    if(memoryStorage.has(key))return memoryStorage.get(key) as T;
     try {
       if (this.isDouyin() && tt?.getStorageSync) {
         const val = tt.getStorageSync(key);
@@ -74,6 +75,7 @@ export class DouyinPlatform {
   }
 
   public static setStorage(key: string, value: unknown): void {
+    memoryStorage.delete(key);
     try {
       if (this.isDouyin() && tt?.setStorageSync) {
         tt.setStorageSync(key, value);
