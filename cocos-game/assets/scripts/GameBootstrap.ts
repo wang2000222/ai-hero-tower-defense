@@ -171,7 +171,17 @@ export class GameBootstrap extends Component {
         }
       }));
     }
-    for (const key of ['home-bg', 'world-frost', 'world-volcano', 'world-void']) {
+    for (const key of [
+      'home-bg',
+      'world-frost',
+      'world-volcano',
+      'world-void',
+      'element-fire',
+      'element-ice',
+      'element-electric',
+      'element-poison',
+      'element-dark',
+    ]) {
       tasks.push(
         this.loadSpriteFrame('art/' + key)
           .then((sf) => {
@@ -246,6 +256,7 @@ export class GameBootstrap extends Component {
 
       const facilityIds = [
         'barracks',
+        ...ConfigStore.heroIds.map((hid) => `barracks-${hid}`),
         'prism',
         ...ConfigStore.elementTypes.map((type) => `matrix-${type}`),
         ...ConfigStore.superweaponTypes.map((type) => `superweapon-${type}`),

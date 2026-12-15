@@ -1,5 +1,6 @@
 import { Color, Graphics } from 'cc';
 import { Point2D } from '../../config/GameTypes';
+import { getTowerVisualConfig } from '../../config/TowerVisualConfig';
 import { GameState } from '../../core/GameState';
 import { hexToColor } from '../BattleRenderer';
 
@@ -48,24 +49,54 @@ export class ProjectileEffectSystem {
       }
 
       const style = this.classifyColor(f.color, f.beam);
+      const mCfg = getTowerVisualConfig('matrix', f.level ?? 1);
+      const pScale = mCfg.attack.projectileScale;
+
+      if (mCfg.attack.helixTrail && style !== 'electric') {
+        // Lv.4+ double-helix dual-strand spiral trail wrapping cleanly around the trajectory
+        const txLen = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+        const nx = -(b.y - a.y) / txLen;
+        const ny = (b.x - a.x) / txLen;
+        const startS = Math.max(0, u - 0.3);
+        const steps = 8;
+        const col = hexToColor(f.color, 185);
+        const hi = new Color(255, 248, 224, 205);
+        for (const [sign, strokeC] of [[1, col], [-1, hi]] as const) {
+          g.strokeColor = strokeC;
+          g.lineWidth = sign > 0 ? 2.2 : 1.5;
+          for (let sIdx = 0; sIdx <= steps; sIdx++) {
+            const s = startS + ((u - startS) * sIdx) / steps;
+            const px = a.x + (b.x - a.x) * s;
+            const py = y(s);
+            const phase = s * 18 + this.clock * 12;
+            const amp = Math.sin(((s - startS) / Math.max(0.01, u - startS)) * Math.PI) * 5.2 * pScale;
+            const sx = px + nx * Math.sin(phase) * sign * amp;
+            const sy = py + ny * Math.sin(phase) * sign * amp;
+            if (sIdx === 0) g.moveTo(sx, sy);
+            else g.lineTo(sx, sy);
+          }
+          g.stroke();
+        }
+      }
+
       if (style === 'electric') {
         this.drawBranchingLightning(g, a.x, a.y, curX, curY, f.color);
       } else if (style === 'fire') {
-        this.drawFireball(g, tailX, tailY, curX, curY, 5.4);
+        this.drawFireball(g, tailX, tailY, curX, curY, 5.4 * pScale);
       } else if (style === 'ice') {
-        this.drawFrostLance(g, tailX, tailY, curX, curY, 4.8);
+        this.drawFrostLance(g, tailX, tailY, curX, curY, 4.8 * pScale);
       } else if (style === 'poison') {
-        this.drawPoisonGlob(g, tailX, tailY, curX, curY, 4.8);
+        this.drawPoisonGlob(g, tailX, tailY, curX, curY, 4.8 * pScale);
       } else if (style === 'dark') {
-        this.drawDarkOrb(g, tailX, tailY, curX, curY, 5.0);
+        this.drawDarkOrb(g, tailX, tailY, curX, curY, 5.0 * pScale);
       } else {
-        this.drawArrowBolt(g, tailX, tailY, curX, curY, f.color, 4.2);
+        this.drawArrowBolt(g, tailX, tailY, curX, curY, f.color, 4.2 * pScale);
       }
 
       if (u < 0.36 && style !== 'electric') {
-        g.strokeColor = hexToColor(f.color, 195);
-        g.lineWidth = 1.8;
-        g.circle(a.x, a.y, 4 + u * 16);
+        g.strokeColor = hexToColor(f.color, mCfg.attack.novaBurst ? 235 : 195);
+        g.lineWidth = mCfg.attack.novaBurst ? 2.4 : 1.8;
+        g.circle(a.x, a.y, 4 + u * 16 * pScale);
         g.stroke();
       }
     }
@@ -327,7 +358,9 @@ export class ProjectileEffectSystem {
     fade: number,
     t: number,
     color: Color,
+    level: number = 1,
   ): void {
+    const pCfg = getTowerVisualConfig('prism', level);
     const white = new Color(255, 252, 244, 255);
     const supportCyan = new Color(92, 236, 255, 255);
     const pClamped = Math.max(0.7, Math.min(6, power || 1));
@@ -353,27 +386,69 @@ export class ProjectileEffectSystem {
       g.fill();
     }
 
-    // Main laser thickness scales clearly with distributed power (1.0x -> ~5.6px, 2.0x -> ~9.0px, 4.0x -> ~15.8px)
-    const width = 4.2 + pClamped * 2.9;
+    // Main laser thickness combines network power (N/K) and tower level bonus
+    const width = 4.2 + pClamped * 2.9 + pCfg.attack.beamWidthBonus;
     const outerGlowW = width + 7 + pClamped * 2.4;
-    // 1. Translucent outer glow
+    // 1. Translucent outer glow + electric-cyan plasma sheath
     line(a, b, outerGlowW, ink(42 + Math.min(48, pClamped * 10)));
+    line(a, b, width + 4.4, ink(72, supportCyan));
     // 2. Colored beam mantle
-    line(a, b, width + 1.6, ink(188));
+    line(a, b, width + 1.6, ink(196));
+    // 2b. Lv.5 chromatic spectral flanking edges around white core
+    if (pCfg.attack.chromaticEdge) {
+      const len = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+      const nx = -(b.y - a.y) / len;
+      const ny = (b.x - a.x) / len;
+      const off = width * 0.42;
+      line(
+        { x: a.x + nx * off, y: a.y + ny * off },
+        { x: b.x + nx * off, y: b.y + ny * off },
+        1.8,
+        ink(210, new Color(84, 240, 255, 255)),
+      );
+      line(
+        { x: a.x - nx * off, y: a.y - ny * off },
+        { x: b.x - nx * off, y: b.y - ny * off },
+        1.8,
+        ink(210, new Color(255, 195, 115, 255)),
+      );
+    }
     // 3. Hot incandescent core
     line(a, b, Math.max(2.0, width * 0.45), new Color(255, 254, 246, Math.round(255 * fade)));
 
-    // 4. Muzzle energy flare (scales with power)
-    g.strokeColor = ink(220);
+    // 4. Muzzle optical star flare + twin concentric diffraction rings
+    const flareR = 11 + pClamped * 3.8 + pCfg.attack.beamWidthBonus * 1.4;
+    g.strokeColor = new Color(220, 254, 255, Math.round(240 * fade));
+    g.lineWidth = 2.0;
+    g.moveTo(a.x - flareR, a.y);
+    g.lineTo(a.x + flareR, a.y);
+    g.moveTo(a.x, a.y - flareR);
+    g.lineTo(a.x, a.y + flareR);
+    g.stroke();
+
+    g.strokeColor = ink(225, supportCyan);
     g.lineWidth = 1.8 + Math.min(2.4, pClamped * 0.45);
     g.circle(a.x, a.y, 5 + (10 + pClamped * 3.2) * t);
     g.stroke();
+    g.strokeColor = new Color(240, 255, 255, Math.round(210 * fade));
+    g.lineWidth = 1.3;
+    g.circle(a.x, a.y, 3 + (6 + pClamped * 2.0) * t);
+    g.stroke();
 
-    // 5. Impact shock ring
+    // 5. Impact shock ring (+ Lv.5 prism refraction afterglow rays fanning behind impact)
     g.strokeColor = new Color(255, 252, 240, Math.round(230 * fade));
     g.lineWidth = 1.8 + Math.min(2.6, pClamped * 0.45);
     g.circle(b.x, b.y, 4 + (16 + pClamped * 5.0) * t);
     g.stroke();
+    if (pCfg.attack.refractionGlow) {
+      const baseAng = Math.atan2(b.y - a.y, b.x - a.x);
+      for (const delta of [-0.42, 0, 0.42]) {
+        const rayLen = (24 + pClamped * 6) * (0.4 + 0.6 * t);
+        const rx = b.x + Math.cos(baseAng + delta) * rayLen;
+        const ry = b.y + Math.sin(baseAng + delta) * rayLen;
+        line(b, { x: rx, y: ry }, 2.2, ink(195, delta === 0 ? white : supportCyan));
+      }
+    }
 
     // 6. Directional impact sparks
     const sparkCount = pClamped >= 2.5 ? 8 : 5;

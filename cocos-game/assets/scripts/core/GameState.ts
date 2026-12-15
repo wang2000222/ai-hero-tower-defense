@@ -93,11 +93,12 @@ export class GameState {
   public flights: Array<{
     from:Point2D; to:Point2D; age:number; duration:number; color:string;
     arc:number; beam:boolean; source:string; impact:()=>void;
+    level?:number; element?:ElementType;
   }>=[];
-  private launch(origin:Point2D,to:Point2D,color:string,impact:()=>void,speed=670,arc=14,beam=false,lift=28){
+  private launch(origin:Point2D,to:Point2D,color:string,impact:()=>void,speed=670,arc=14,beam=false,lift=28,level?:number,element?:ElementType){
     const from={x:origin.x,y:origin.y-lift};
     const duration=clamp(dist(from.x,from.y,to.x,to.y)/speed,.12,.85);
-    this.flights.push({from,to,age:0,duration,color,arc,beam,impact,source:this.source});
+    this.flights.push({from,to,age:0,duration,color,arc,beam,impact,source:this.source,level,element});
   }
 
   private advanceFlights(dt:number){
@@ -109,7 +110,7 @@ export class GameState {
       this.source=f.source;
       f.impact();
       this.source='其他';
-      this.vfxQueue.push({type:'ring_burst',x:f.to.x,y:f.to.y,radius:f.beam?24:16,colorHex:f.color});
+      this.vfxQueue.push({type:'ring_burst',x:f.to.x,y:f.to.y,radius:f.beam?24:16,colorHex:f.color,level:f.level,element:f.element});
     }
   }
 
@@ -222,10 +223,6 @@ export class GameState {
       else {
         if(r.relics.length>=12||id>=200&&r.relics.filter(k=>k>=200).length>=4){
           if(!r.relics.includes(replace)||id>=200&&r.relics.filter(k=>k>=200).length>=4&&replace<200)return;
-          if([11,208].includes(replace)){
-            const cap=(t:TowerInstance)=>Math.ceil(([4,6,9][t.level-1]+(r.has(11)&&replace!==11?2:0))*(r.has(208)&&replace!==208?1.75:1));
-            if(this.towers.some(t=>t.squad&&t.squad.reduce((v,m)=>v+population[m.role],0)>cap(t)))return;
-          }
           if(replace===29){this.commander.maxHp=Math.round(this.commander.maxHp/1.3);this.commander.hp=Math.min(this.commander.hp,this.commander.maxHp);}
           if(replace===222)this.allies=this.allies.filter(a=>a.name!=='副官');
           r.relics.splice(r.relics.indexOf(replace),1);
@@ -239,6 +236,7 @@ export class GameState {
       r.used.push(id);
     }
     r.refreshSets();
+    for(const t of this.towers)this.syncBarracksSquad(t);
     this.refreshPrismLinks();this.schedule();
   }
   public redraw(){
@@ -767,6 +765,15 @@ export class GameState {
   public readonly escorts: Record<HeroId,number[]> = {
     deepseek:[0,9,3], claude:[2,5,3], chatgpt:[1,0,2], gemini:[0,4,3], doubao:[2,6,3]
   };
+  private readonly defaultEscorts: number[] = [1, 0, 3];
+  private readonly escortGrowth: Record<HeroId, number[]> = {
+    deepseek: [9, 10, 3, 0],
+    claude: [5, 4, 2, 3],
+    chatgpt: [1, 11, 0, 2],
+    gemini: [4, 8, 3, 0],
+    doubao: [6, 7, 2, 3],
+  };
+  private readonly defaultEscortGrowth: number[] = [1, 4, 0, 3];
 
   private nearestPost(t:TowerInstance){
     const mask=this.mapData.commander.navigation.walkablePolygons;
@@ -882,7 +889,7 @@ export class GameState {
       attackTimer: 0.2,
       chargeTimer: 0,
       heroId: assignedHero,
-      squad: facility==='barracks'?(assignedHero?this.escorts[assignedHero].map(role=>({role,group:0,wait:0})):[]):undefined,
+      squad: facility==='barracks' ? [] : undefined,
       second:{x:slot.x,y:slot.y},
       guard: facility==='barracks' ? { x: slot.x, y: slot.y } : undefined,
       rally: facility==='barracks' ? { x: slot.x, y: slot.y } : undefined,
@@ -917,7 +924,7 @@ export class GameState {
     if(tower.squad){
       tower.rally=this.nearestPost(tower);
       tower.second={...tower.rally};
-      this.reinforce(tower,0);
+      this.syncBarracksSquad(tower);
     }
     this.towers.push(tower);this.cue('tower',2);
     this.refreshPrismLinks();
@@ -975,6 +982,49 @@ export class GameState {
       radiation: b.superweapons.nuke.radiationDuration + rank,
       count: conversion ? conversion.count + (level >= 3 ? conversion.bonusCountAtLv3 : 0) + (level === 5 ? 1 : 0) : 0,
     };
+  }
+
+  /** Keep barracks built-in soldiers synced with hero identity and current population capacity. */
+  public syncBarracksSquad(t: TowerInstance): void {
+    if (t.facility !== 'barracks' || !t.squad) return;
+    const cap = this.capacity(t);
+    let used = t.squad.reduce((v, m) => v + population[m.role], 0);
+    while (used > cap && t.squad.length > 0) {
+      const removed = t.squad.pop()!;
+      used -= population[removed.role];
+      if (removed.uid !== undefined) {
+        this.allies = this.allies.filter((a) => a.uid !== removed.uid);
+      }
+    }
+    const base = t.heroId ? this.escorts[t.heroId] : this.defaultEscorts;
+    const growth = t.heroId ? this.escortGrowth[t.heroId] : this.defaultEscortGrowth;
+    if (t.squad.length === 0) {
+      for (const role of base) {
+        if (used + population[role] <= cap) {
+          t.squad.push({ role, group: 0, wait: 0 });
+          used += population[role];
+        }
+      }
+    }
+    let cursor = Math.max(0, t.squad.length - base.length);
+    while (used < cap) {
+      let picked: number | undefined;
+      for (let step = 0; step < growth.length; step++) {
+        const candidate = growth[(cursor + step) % growth.length];
+        if (used + population[candidate] <= cap) {
+          picked = candidate;
+          cursor = cursor + step + 1;
+          break;
+        }
+      }
+      if (picked === undefined) {
+        if (used + population[0] <= cap) picked = 0;
+        else break;
+      }
+      t.squad.push({ role: picked, group: 0, wait: 0 });
+      used += population[picked];
+    }
+    if (t.rally) this.reinforce(t, 0);
   }
 
   public recruit(t:TowerInstance,job:number,group:number,remove=false){
@@ -1063,6 +1113,7 @@ export class GameState {
     this.gold -= cost;
     tower.totalSpent += cost;
     tower.level += 1;this.cue('upgrade',3);
+    if(tower.squad)this.syncBarracksSquad(tower);
     this.vfxQueue.push({type:'tower_upgrade',slotId:tower.slotId,facility:tower.facility,x:tower.x,y:tower.y,level:tower.level});
     this.vfxQueue.push({type:'ring_burst',style:'ascend',x:tower.x,y:tower.y,
       radius:94,colorHex:tower.level>=3?'#FFD265':'#B4EAFF'});
@@ -1583,11 +1634,11 @@ export class GameState {
       return;
     }
     if(!Number.isFinite(rawDt)||rawDt<=0)return;
-    // Drop long suspension gaps. Modal choices never accrue simulation time.
+    // Drop long suspension gaps. Draft peek keeps ticking; open modals are gated by the HUD.
     const step = 1/30;
     this.remainder += Math.min(rawDt, .25) * this.settings.speedMultiplier;
     while(this.remainder+1e-9>=step){
-      if(this.phase!=='playing'||(this.run && !['fight','ready'].includes(this.run.mode))){
+      if(this.phase!=='playing'||(this.run && !['fight','ready','draft'].includes(this.run.mode))){
         this.remainder=0;
         return;
       }
@@ -1599,11 +1650,11 @@ export class GameState {
   private tickBattle(dt:number):void {
     const r=this.run;
     if(r){
-      if(r.mode!=='fight'&&r.mode!=='ready')return;
-      if(this.elapsedTime+dt>=this.readyAt)r.mode='fight';
+      if(r.mode!=='fight'&&r.mode!=='ready'&&r.mode!=='draft')return;
+      if(r.mode==='ready'&&this.elapsedTime+dt>=this.readyAt)r.mode='fight';
       const techStep=dt*(1+(r.bonuses.科技||0)/100+.04*r.upgrades[1]);
       for(let i=0;i<r.techCd.length;i++)r.techCd[i]=Math.max(0,r.techCd[i]-techStep);
-      this.pulses();
+      if(r.mode!=='draft')this.pulses();
     }
     if(!r||r.mode==='fight')this.combatSeconds+=dt;
     this.frameStep=dt;
@@ -2140,7 +2191,7 @@ export class GameState {
             Math.round(elCfg.baseDamage * levelMult*(this.run?.has(205)?1.8:1)),
             stats,tower,
           );
-        },690,30,false,65);
+        },690,30,false,65,tower.level,tower.element??this.activeElement);
       }
     }
     this.updatePrismNetworks(dt);
@@ -2221,6 +2272,7 @@ export class GameState {
               toY: victim.y,
               feeders: feederPoints,
               power: damageMultiplier,
+              level: tower.level,
             });
           },
           1150,

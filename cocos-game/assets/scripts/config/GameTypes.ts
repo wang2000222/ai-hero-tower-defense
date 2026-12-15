@@ -420,6 +420,8 @@ export interface TowerInstance {
   y: number;
   facility: FacilityType;
   level: number;
+  /** Optional explicit visual subclass identifier overriding theme default */
+  subClass?: string;
   totalSpent: number;
   attackTimer: number;
   chargeTimer: number;
@@ -675,6 +677,7 @@ export type VfxEvent =
       toY: number;
       feeders: Point2D[];
       power: number;
+      level?: number;
     }
   | {
       type: 'chain_lightning';
@@ -689,6 +692,8 @@ export type VfxEvent =
       radius: number;
       colorHex: string;
       label?: string;
+      level?: number;
+      element?: ElementType;
     }
   | {
       type: 'nuke';

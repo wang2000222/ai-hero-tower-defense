@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "a685045c-81ce-58e9-9634-8a4887709847",
+  "uuid": "de7b31b9-e826-44dd-af5c-e9feca7a94b8",
   "files": [
     ".json",
     ".png"
@@ -20,17 +20,17 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "a685045c-81ce-58e9-9634-8a4887709847",
+        "imageUuidOrDatabaseUri": "de7b31b9-e826-44dd-af5c-e9feca7a94b8",
         "visible": false
       },
       "ver": "1.0.22",
       "imported": true,
-      "uuid": "a685045c-81ce-58e9-9634-8a4887709847@6c48a",
+      "uuid": "de7b31b9-e826-44dd-af5c-e9feca7a94b8@6c48a",
       "files": [
         ".json"
       ],
       "subMetas": {},
-      "displayName": "matrix-poison-base"
+      "displayName": "barracks-gemini"
     },
     "f9941": {
       "importer": "sprite-frame",
@@ -40,12 +40,12 @@
         "trimType": "auto",
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": 4,
-        "offsetY": -49.5,
+        "offsetX": 0,
+        "offsetY": -9,
         "trimX": 53,
-        "trimY": 131,
-        "width": 222,
-        "height": 221,
+        "trimY": 49,
+        "width": 214,
+        "height": 304,
         "rawWidth": 320,
         "rawHeight": 384,
         "borderTop": 0,
@@ -58,21 +58,21 @@
         "pivotY": 0.5,
         "meshType": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "a685045c-81ce-58e9-9634-8a4887709847@6c48a",
+        "imageUuidOrDatabaseUri": "de7b31b9-e826-44dd-af5c-e9feca7a94b8@6c48a",
         "atlasUuid": "",
         "vertices": {
           "rawPosition": [
-            -111,
-            -110.5,
+            -107,
+            -152,
             0,
-            111,
-            -110.5,
+            107,
+            -152,
             0,
-            -111,
-            110.5,
+            -107,
+            152,
             0,
-            111,
-            110.5,
+            107,
+            152,
             0
           ],
           "indexes": [
@@ -85,51 +85,51 @@
           ],
           "uv": [
             53,
-            253,
-            275,
-            253,
+            335,
+            267,
+            335,
             53,
-            32,
-            275,
-            32
+            31,
+            267,
+            31
           ],
           "nuv": [
             0.165625,
-            0.08333333333333333,
-            0.859375,
-            0.08333333333333333,
+            0.08072916666666667,
+            0.834375,
+            0.08072916666666667,
             0.165625,
-            0.6588541666666666,
-            0.859375,
-            0.6588541666666666
+            0.8723958333333334,
+            0.834375,
+            0.8723958333333334
           ],
           "minPos": [
-            -111,
-            -110.5,
+            -107,
+            -152,
             0
           ],
           "maxPos": [
-            111,
-            110.5,
+            107,
+            152,
             0
           ]
         }
       },
       "ver": "1.0.12",
       "imported": true,
-      "uuid": "a685045c-81ce-58e9-9634-8a4887709847@f9941",
+      "uuid": "de7b31b9-e826-44dd-af5c-e9feca7a94b8@f9941",
       "files": [
         ".json"
       ],
       "subMetas": {},
-      "displayName": "matrix-poison-base"
+      "displayName": "barracks-gemini"
     }
   },
   "userData": {
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "a685045c-81ce-58e9-9634-8a4887709847@6c48a",
+    "redirect": "de7b31b9-e826-44dd-af5c-e9feca7a94b8@6c48a",
     "compressSettings": {}
   }
 }

@@ -103,8 +103,8 @@ export class UnitAnimationController {
     isDot: boolean = false,
   ): void {
     const u = this.ensure(uid);
-    const dur = isCrit ? 0.1 : heavy ? 0.11 : isDot ? 0.04 : 0.055;
-    const peak = isCrit ? 0.96 : heavy ? 0.86 : isDot ? 0.32 : 0.58;
+    const dur = isCrit ? 0.1 : heavy ? 0.11 : 0.08;
+    const peak = isCrit ? 0.96 : heavy ? 0.86 : isDot ? 0.42 : 0.68;
 
     // Refractory coalescing: under rapid fire, only allow re-peak once cooldown expires
     // (or if a stronger crit/heavy overrides a weaker normal flash).
@@ -121,17 +121,17 @@ export class UnitAnimationController {
 
     u.hitSquashTimer = 0.14;
     if (isBoss) {
-      u.hitSquashX = 1.02;
-      u.hitSquashY = 0.98;
-    } else if (isCrit) {
-      u.hitSquashX = 1.09;
-      u.hitSquashY = 0.91;
-    } else if (heavy) {
-      u.hitSquashX = 1.07;
-      u.hitSquashY = 0.93;
-    } else {
       u.hitSquashX = 1.03;
       u.hitSquashY = 0.97;
+    } else if (isCrit) {
+      u.hitSquashX = 1.1;
+      u.hitSquashY = 0.9;
+    } else if (heavy) {
+      u.hitSquashX = 1.08;
+      u.hitSquashY = 0.92;
+    } else {
+      u.hitSquashX = 1.06;
+      u.hitSquashY = 0.94;
     }
 
     // Strictly local visual hit-stop (never pauses game simulation)

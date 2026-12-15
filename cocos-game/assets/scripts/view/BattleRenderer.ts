@@ -13,6 +13,7 @@ import {
 import { ConfigStore } from '../config/ConfigStore';
 import {
   BurstStyle,
+  ElementType,
   EnemyMoveState,
   HeroId,
   InputMode,
@@ -20,9 +21,14 @@ import {
   TowerInstance,
   VfxEvent,
 } from '../config/GameTypes';
+import { getTowerVisualConfig } from '../config/TowerVisualConfig';
+import {
+  LEVEL_EVOLUTION_CONFIG,
+  resolveTowerRenderSpec,
+} from '../config/TowerRenderSpec';
 import { MOVEMENT_CONFIG } from '../core/EnemyMovementSystem';
 import { GameState } from '../core/GameState';
-import { getPrismRoleLabel, getTowerScreenLinks } from '../core/PrismNetworkManager';
+import { getTowerScreenLinks } from '../core/PrismNetworkManager';
 import { AnimClipSpec, AnimManifest, SpriteAnimDriver, WalkGait } from './SpriteAnimPlayer';
 import { createUINode } from './UiNodeUtils';
 import { ParticleSystem2D, QualityTier } from './effects/ParticleSystem2D';
@@ -31,6 +37,7 @@ import { StatusEffectSystem } from './effects/StatusEffectSystem';
 import { CameraFeedback } from './effects/CameraFeedback';
 import { ProjectileEffectSystem } from './effects/ProjectileEffectSystem';
 import { TowerAnimationController, TowerTransformOut } from './animation/TowerAnimationController';
+import { TowerVisualComposer } from './TowerVisualComposer';
 import { UnitAnimationController } from './animation/UnitAnimationController';
 import { EnvironmentReaction } from './environment/EnvironmentReaction';
 import { HitFlashMaterialPool } from './effects/HitFlashMaterialPool';
@@ -50,7 +57,7 @@ export interface AssetBundle {
 
 interface TransientEffect {
   style?: BurstStyle;
-  kind: 'laser' | 'chain' | 'ring' | 'nuke' | 'mind_control' | 'disassemble' | 'wave_call';
+  kind: 'laser' | 'chain' | 'ring' | 'nuke' | 'mind_control' | 'disassemble' | 'wave_call' | 'slash' | 'afterimage' | 'rune_stamp';
   remaining: number;
   duration: number;
   color: Color;
@@ -60,12 +67,20 @@ interface TransientEffect {
   radius?: number;
   feeders?: Point2D[];
   power?: number;
+  level?: number;
+  element?: ElementType;
+  angle?: number;
+  layers?: number;
 }
 
 interface FloatingLabel {
   node: Node;
   label: Label;
+  vx: number;
   vy: number;
+  gravity: number;
+  baseScale: number;
+  isBig: boolean;
   remaining: number;
   duration: number;
 }
@@ -74,6 +89,8 @@ interface TowerView extends UnitView {
   facilitySprite: Sprite;
   partPivot?: Node;
   partSprite?: Sprite;
+  backModuleGfx: Graphics;
+  frontModuleGfx: Graphics;
   ornament: Graphics;
   overlayGfx: Graphics;
   appearance?:string;
@@ -115,11 +132,13 @@ export class BattleRenderer {
   private readonly mapH: number;
 
   private readonly worldNode: Node;
+  private readonly padShadowGfx: Graphics;
   private readonly floorGfx: Graphics;
   private readonly decalGfx: Graphics;
   private readonly shotGfx: Graphics;
   private readonly linkGfx: Graphics;
   private readonly unitLayer: Node;
+  private readonly heroBarGfx: Graphics;
   private readonly statusGfx: Graphics;
   private readonly vfxGfx: Graphics;
   private readonly particleGfx: Graphics;
@@ -132,6 +151,7 @@ export class BattleRenderer {
   public readonly cameraFeedback = new CameraFeedback();
   public readonly projectileEffects = new ProjectileEffectSystem();
   public readonly towerAnim = new TowerAnimationController();
+  public readonly towerComposer = new TowerVisualComposer();
   public readonly unitAnim = new UnitAnimationController();
   public readonly hitFlashPool = new HitFlashMaterialPool();
   private envReaction!: EnvironmentReaction;
@@ -144,6 +164,7 @@ export class BattleRenderer {
   private towerViews = new Map<string, TowerView>();
   private enemyViews = new Map<number, UnitView>();
   private allyViews = new Map<number, UnitView>();
+  private allyVisualState = new Map<number, { x: number; y: number; hp: number; wasAttacking: boolean; ghostCd: number }>();
   private transientEffects: TransientEffect[] = [];
   private dustPuffs: Array<{ x: number; y: number; age: number; maxAge: number; size: number }> = [];
   private depthScratch: Node[] = [];
@@ -151,6 +172,7 @@ export class BattleRenderer {
   private floatingLabels: FloatingLabel[] = [];
 
   private flashTimer = 0;
+  private edgeDimTimer = 0;
   private pulseClock = 0;
   private lastBaseHp = -1;
   private baseHitFlash = 0;
@@ -202,9 +224,30 @@ export class BattleRenderer {
     this.worldNode.addChild(mapNode);
 
     this.background=mapSp;
+    const edgeVignette = this.createGfxLayer('EdgeVignette', this.worldNode);
+    const halfMapW = mapW * this.mapScale * 0.5;
+    const halfMapH = mapH * this.mapScale * 0.5 + 16;
+    for (const side of [-1, 1]) {
+      const edgeX = side * halfMapW;
+      for (const [width, alpha] of [
+        [32, 85],
+        [20, 120],
+        [11, 160],
+        [5, 195],
+      ] as const) {
+        edgeVignette.fillColor = new Color(22, 30, 18, alpha);
+        edgeVignette.fillRect(
+          edgeX - width * 0.5,
+          this.mapCenterY - halfMapH,
+          width,
+          halfMapH * 2,
+        );
+      }
+    }
     this.roads=this.createGfxLayer('CampaignRoads',this.worldNode);
     const living=createUINode('LivingLandscape',1052,1494);
     this.worldNode.addChild(living);
+    this.padShadowGfx = this.createGfxLayer('PadShadowGfx', this.worldNode);
     this.scenery=createUINode('ForestScenery',720,980);
     this.worldNode.addChild(this.scenery);
     this.decalGfx = this.createGfxLayer('GroundDecalGfx', this.worldNode);
@@ -214,6 +257,7 @@ export class BattleRenderer {
     this.unitLayer = createUINode('UnitLayer', 720, 1280);
     this.worldNode.addChild(this.unitLayer);
 
+    this.heroBarGfx = this.createGfxLayer('HeroBarGfx', this.worldNode);
     this.statusGfx = this.createGfxLayer('StatusOverlayGfx', this.worldNode);
     this.shotGfx=this.createGfxLayer('Flights',this.worldNode);
     this.vfxGfx = this.createGfxLayer('VfxGfx', this.worldNode);
@@ -279,8 +323,11 @@ export class BattleRenderer {
     this.unitAnim.reset();
     this.envReaction.reset();
     this.flashTimer = 0;
+    this.edgeDimTimer = 0;
+    this.allyVisualState.clear();
     this.lastBaseHp = -1;
     this.baseHitFlash = 0;
+    this.heroBarGfx.clear();
     this.worldNode.setPosition(0, 0, 0);
   }
 
@@ -320,6 +367,7 @@ export class BattleRenderer {
     this.towerAnim.updateAndDrawSellGhosts(this.decalGfx, dt);
     this.drawFloorAndSlots(state, inputMode, selectedSlotId);
     this.drawPrismLinksAndZones(state);
+    this.heroBarGfx.clear();
     this.syncCommander(state, dt);
     this.syncTowers(state, dt, tier);
     this.syncAllies(state, dt);
@@ -332,6 +380,14 @@ export class BattleRenderer {
       (mx, my) => this.mapToScreen(mx, my),
       this.pulseClock,
     );
+    if (state.phase !== 'playing') {
+      this.transientEffects = [];
+      for (const fl of this.floatingLabels) {
+        fl.node.active = false;
+        this.textPool.push(fl.node);
+      }
+      this.floatingLabels = [];
+    }
     this.drawTransientEffects(dt);
     this.particleGfx.clear();
     this.particles.updateAndDraw(this.particleGfx, dt);
@@ -382,6 +438,7 @@ export class BattleRenderer {
           ],
           feeders: ev.feeders,
           power: ev.power,
+          level: ev.level ?? 1,
         });
         break;
       case 'chain_lightning':
@@ -393,7 +450,8 @@ export class BattleRenderer {
           points: ev.points,
         });
         break;
-      case 'ring_burst':
+      case 'ring_burst': {
+        const mCfg = ev.element ? getTowerVisualConfig('matrix', ev.level ?? 1) : null;
         this.transientEffects.push({
           kind: 'ring',
           style: ev.style,
@@ -404,6 +462,39 @@ export class BattleRenderer {
           y: ev.y,
           radius: ev.radius,
         });
+        if (mCfg && ev.element) {
+          const elCol = hexToColor(ev.colorHex);
+          const p = this.mapToScreen(ev.x, ev.y);
+          if (mCfg.attack.runeStampRadius > 0) {
+            this.transientEffects.push({
+              kind: 'rune_stamp',
+              duration: 0.45,
+              remaining: 0.45,
+              color: elCol,
+              x: ev.x,
+              y: ev.y,
+              radius: mCfg.attack.runeStampRadius,
+              level: ev.level,
+            });
+          }
+          if (mCfg.attack.groundResidue) {
+            const decalKind = ev.element === 'ice' ? 'frost' : ev.element === 'poison' ? 'poison_stain' : 'scorch';
+            this.groundEffects.addDecal(decalKind, p.x, p.y - 2, 22, 2.4, tier);
+          }
+          if (mCfg.attack.novaBurst) {
+            this.transientEffects.push({
+              kind: 'ring',
+              style: ev.element === 'electric' ? 'sigil' : ev.element,
+              duration: 0.56,
+              remaining: 0.56,
+              color: elCol,
+              x: ev.x,
+              y: ev.y,
+              radius: Math.max(ev.radius * 2.2, 68),
+            });
+            this.particles.emitElementBurst(p.x, p.y, ev.element, tier);
+          }
+        }
         if (ev.radius >= 55 && ev.style !== 'ascend' && ev.style !== 'sigil') {
           const el =
             ev.style === 'fire' || ev.style === 'ice' || ev.style === 'poison' || ev.style === 'dark'
@@ -415,7 +506,10 @@ export class BattleRenderer {
           this.spawnFloatingText(ev.x, ev.y - 30, ev.label, ev.colorHex, true);
         }
         break;
-      case 'nuke':
+      }
+      case 'nuke': {
+        const swLv = state.towers.find((t) => t.facility === 'superweapon')?.level ?? 1;
+        const swCfg = getTowerVisualConfig('superweapon', swLv);
         this.transientEffects.push({
           kind: 'nuke',
           duration: 0.85,
@@ -424,32 +518,48 @@ export class BattleRenderer {
           x: ev.x,
           y: ev.y,
           radius: 750,
+          layers: swCfg.superweapon.shockwaveLayers,
         });
         if (state.settings.strongFlash) {
           this.flashTimer = 0.28;
         }
+        if (swCfg.superweapon.edgeDimDuration > 0) {
+          this.edgeDimTimer = swCfg.superweapon.edgeDimDuration;
+        }
         {
           const p = this.mapToScreen(ev.x, ev.y);
           this.groundEffects.addDecal('scorch', p.x, p.y, 72, 4.2, tier);
-          this.particles.emitElementBurst(p.x, p.y, 'fire', tier);
+          const bursts = Math.round(swCfg.superweapon.particleMultiplier);
+          for (let i = 0; i < bursts; i++) this.particles.emitElementBurst(p.x, p.y, 'fire', tier);
           this.envReaction.triggerImpact(ev.x, ev.y, 260, 'fire', true);
-          this.cameraFeedback.addShake(7, 0.24);
+          this.cameraFeedback.addShake(swCfg.superweapon.shakeIntensity, swCfg.superweapon.shakeDuration);
         }
         this.spawnFloatingText(ev.x, ev.y - 60, '战术核弹打击!', '#FF7043', true);
         break;
-      case 'mind_control':
+      }
+      case 'mind_control': {
+        const swLv = state.towers.find((t) => t.facility === 'superweapon')?.level ?? 1;
+        const swCfg = getTowerVisualConfig('superweapon', swLv);
         this.transientEffects.push({
           kind: 'mind_control',
           duration: 0.65,
           remaining: 0.65,
           color: new Color(224, 64, 251, 255),
           points: ev.targets,
+          layers: swCfg.superweapon.shockwaveLayers,
         });
+        if (swCfg.superweapon.edgeDimDuration > 0) {
+          this.edgeDimTimer = swCfg.superweapon.edgeDimDuration;
+        }
+        this.cameraFeedback.addShake(swCfg.superweapon.shakeIntensity * 0.85, swCfg.superweapon.shakeDuration);
         for (const p of ev.targets) {
           this.spawnFloatingText(p.x, p.y - 45, '心灵转化!', '#EA80FC', true);
         }
         break;
-      case 'disassemble':
+      }
+      case 'disassemble': {
+        const swLv = state.towers.find((t) => t.facility === 'superweapon')?.level ?? 1;
+        const swCfg = getTowerVisualConfig('superweapon', swLv);
         this.transientEffects.push({
           kind: 'disassemble',
           duration: 0.7,
@@ -458,7 +568,12 @@ export class BattleRenderer {
           points: ev.sources,
           x: ev.destX,
           y: ev.destY,
+          layers: swCfg.superweapon.shockwaveLayers,
         });
+        if (swCfg.superweapon.edgeDimDuration > 0) {
+          this.edgeDimTimer = swCfg.superweapon.edgeDimDuration;
+        }
+        this.cameraFeedback.addShake(swCfg.superweapon.shakeIntensity * 0.8, swCfg.superweapon.shakeDuration);
         this.spawnFloatingText(
           ev.destX,
           ev.destY - 60,
@@ -467,6 +582,7 @@ export class BattleRenderer {
           true,
         );
         break;
+      }
       case 'tower_build': {
         // Dust & landing ground ring emit strictly at build landing (0.28s) in syncTowers.
         this.towerAnim.onBuild(ev.slotId);
@@ -475,7 +591,21 @@ export class BattleRenderer {
       case 'tower_upgrade': {
         this.towerAnim.onUpgrade(ev.slotId, ev.level);
         const p = this.mapToScreen(ev.x, ev.y);
-        this.particles.emitBuildDust(p.x, p.y, 10, tier);
+        const uCfg = getTowerVisualConfig(ev.facility, ev.level);
+        this.particles.emitBuildDust(p.x, p.y, 10 + ev.level * 2, tier);
+        if (uCfg.upgrade.shakeIntensity > 0) {
+          this.cameraFeedback.addShake(uCfg.upgrade.shakeIntensity, uCfg.upgrade.shakeDuration);
+          this.transientEffects.push({
+            kind: 'ring',
+            style: 'ascend',
+            duration: 0.75,
+            remaining: 0.75,
+            color: new Color(255, 230, 108, 255),
+            x: ev.x,
+            y: ev.y,
+            radius: 78,
+          });
+        }
         break;
       }
       case 'tower_sell': {
@@ -584,6 +714,15 @@ export class BattleRenderer {
     this.worldNode.setPosition(shake.ox, shake.oy, 0);
 
     this.flashOverlay.clear();
+    if (this.edgeDimTimer > 0) {
+      this.edgeDimTimer = Math.max(0, this.edgeDimTimer - dt);
+      const dimAlpha = Math.round((this.edgeDimTimer / 0.15) * 145);
+      this.flashOverlay.fillColor = new Color(10, 12, 18, dimAlpha);
+      this.flashOverlay.fillRect(-360, -640, 110, 1280);
+      this.flashOverlay.fillRect(250, -640, 110, 1280);
+      this.flashOverlay.fillRect(-250, 480, 500, 160);
+      this.flashOverlay.fillRect(-250, -640, 500, 160);
+    }
     if (this.flashTimer > 0 && state.settings.strongFlash) {
       this.flashTimer = Math.max(0, this.flashTimer - dt);
       const alpha = Math.round((this.flashTimer / 0.28) * 160);
@@ -650,6 +789,7 @@ export class BattleRenderer {
   ): void {
     const g = this.floorGfx;
     g.clear();
+    this.padShadowGfx.clear();
 
     const minFacilityCost = Math.min(
       ...ConfigStore.facilityOrder.map(
@@ -660,7 +800,15 @@ export class BattleRenderer {
     for (const slot of state.mapData.towerSlots) {
       const p = this.mapToScreen(slot.x, slot.y);
       const tower = state.getTowerAtSlot(slot.id);
-      const pad=this.pads.get(slot.id);if(pad)pad.active=!tower;
+      const pad = this.pads.get(slot.id);
+      if (pad) {
+        pad.active = true;
+        pad.setScale(tower ? 1.14 : 1, tower ? 1.08 : 1, 1);
+        const padSp = pad.getComponent(Sprite);
+        if (padSp) {
+          padSp.color = tower ? new Color(216, 204, 174, 255) : Color.WHITE;
+        }
+      }
       const r = slot.radius * this.mapScale;
 
       if (!tower) {
@@ -687,66 +835,91 @@ export class BattleRenderer {
         }
       } else {
         const isSelected = selectedSlotId === slot.id;
-        const facColor = hexToColor(ConfigStore.facilities[tower.facility].colorHex, 200);
-        g.fillColor = new Color(20, 28, 42, 165);
-        g.ellipse(p.x, p.y, r * 0.92, r * 0.63);
-        g.fill();
-
-        g.lineWidth = isSelected ? 4 : 2.5;
-        g.strokeColor = isSelected ? new Color(255, 230, 90, 255) : facColor;
-        g.ellipse(p.x, p.y, r * 0.94, r * 0.65);
-        g.stroke();
-
-        // Bronze, silver and gold pips remain legible above the forest floor.
-        const rank=Math.min(tower.level,3);
-        for(let j=0;j<rank;j++){
-          const x=p.x+(j-(rank-1)/2)*12,y=p.y-r*.65;
-          g.fillColor=new Color(45,30,19);g.circle(x,y,5.5);g.fill();
-          g.fillColor=rank===3?new Color(255,211,75):rank===2?new Color(211,237,255):new Color(216,144,85);
-          g.moveTo(x,y+4);g.lineTo(x+4,y);g.lineTo(x,y-4);g.lineTo(x-4,y);g.close();g.fill();
-        }
-        if(tower.rally){
-          const flag=(point:Point2D,color:Color)=>{
-            const dest=this.mapToScreen(point.x,point.y);
-            const x=dest.x+13,y=dest.y+3;
-            g.strokeColor=new Color(65,37,19,255);g.lineWidth=5;
-            g.moveTo(x,y);g.lineTo(x,y+51);g.stroke();
-            g.strokeColor=new Color(255,220,125,255);g.lineWidth=2;
-            g.moveTo(x,y);g.lineTo(x,y+51);g.stroke();
-            g.fillColor=color;
-            g.moveTo(x,y+49);g.lineTo(x+26,y+46);g.lineTo(x+20,y+37);
-            g.lineTo(x+26,y+30);g.lineTo(x,y+33);g.close();g.fill();g.stroke();
-            g.fillColor=new Color(255,228,122,255);g.circle(x,y+52,3);g.fill();
+        const spec = resolveTowerRenderSpec(tower, state.activeElement, state.activeSuperweapon);
+        this.towerComposer.renderBaseShadow(this.padShadowGfx, g, p, r);
+        this.towerComposer.renderFoundationAndRank(
+          g,
+          spec,
+          tower,
+          state,
+          p,
+          r,
+          isSelected,
+          this.pulseClock,
+        );
+        if (tower.rally && (isSelected || inputMode.type === 'rally')) {
+          const flag = (point: Point2D, color: Color) => {
+            const dest = this.mapToScreen(point.x, point.y);
+            const x = dest.x + 14;
+            const y = dest.y - 2;
+            g.strokeColor = new Color(65, 37, 19, 235);
+            g.lineWidth = 3.5;
+            g.moveTo(x, y);
+            g.lineTo(x, y + 32);
+            g.stroke();
+            g.strokeColor = new Color(255, 220, 125, 240);
+            g.lineWidth = 1.6;
+            g.moveTo(x, y);
+            g.lineTo(x, y + 32);
+            g.stroke();
+            g.fillColor = color;
+            g.moveTo(x, y + 31);
+            g.lineTo(x + 18, y + 28);
+            g.lineTo(x + 14, y + 22);
+            g.lineTo(x + 18, y + 17);
+            g.lineTo(x, y + 19);
+            g.close();
+            g.fill();
+            g.fillColor = new Color(255, 228, 122, 245);
+            g.circle(x, y + 33, 2.2);
+            g.fill();
           };
-          flag(tower.rally,new Color(16,118,243,255));
-          if(tower.second&&tower.squad?.some(m=>m.group===1)&&
-             (tower.second.x!==tower.rally.x||tower.second.y!==tower.rally.y))
-            flag(tower.second,new Color(171,78,255,255));
+          flag(tower.rally, new Color(16, 118, 243, 240));
+          if (
+            tower.second &&
+            tower.squad?.some((m) => m.group === 1) &&
+            (tower.second.x !== tower.rally.x || tower.second.y !== tower.rally.y)
+          ) {
+            flag(tower.second, new Color(171, 78, 255, 240));
+          }
         }
         if (isSelected) {
           const range = this.getTowerRange(state, tower);
           if (range > 0) {
-            const origin=tower.guard?this.mapToScreen(tower.guard.x,tower.guard.y):p;
+            const groundRatio = 0.76;
             const rr = range * this.mapScale;
-            // Kingdom Rush translucent emerald range fill + glowing green-white perimeter ring
-            g.fillColor = new Color(82, 236, 126, 38);
-            g.circle(origin.x, origin.y, rr);
+            const isRallyAim = inputMode.type === 'rally';
+            // Kingdom Rush translucent emerald range fill + glowing green-white perimeter ellipse
+            g.fillColor = isRallyAim ? new Color(69, 242, 141, 44) : new Color(82, 236, 126, 38);
+            g.ellipse(p.x, p.y, rr, rr * groundRatio);
             g.fill();
-            g.lineWidth = 3;
-            g.strokeColor = new Color(172, 255, 186, 205);
-            g.circle(origin.x, origin.y, rr);
+            g.lineWidth = isRallyAim ? 3.2 : 3;
+            g.strokeColor = isRallyAim
+              ? new Color(185, 255, 200, 235)
+              : new Color(172, 255, 186, 205);
+            g.ellipse(p.x, p.y, rr, rr * groundRatio);
             g.stroke();
-            if(tower.rally){
-              const flag=inputMode.type==='rally'&&inputMode.group?tower.second!:tower.rally;
-              const dest=this.mapToScreen(flag.x,flag.y);
+            if (tower.rally) {
+              const flag = isRallyAim && inputMode.group ? tower.second! : tower.rally;
+              const dest = this.mapToScreen(flag.x, flag.y);
               g.lineWidth = 2.5;
-              g.strokeColor=new Color(99,255,185,230);
-              g.moveTo(p.x,p.y);g.lineTo(dest.x,dest.y);g.stroke();
-              g.circle(dest.x,dest.y,10);g.stroke();
-              if(inputMode.type==='rally'){
-                g.fillColor=new Color(69,242,141,37);
-                g.circle(p.x,p.y,state.towerStats(tower).deployment*this.mapScale);g.fill();
-                g.lineWidth=3;g.circle(p.x,p.y,state.towerStats(tower).deployment*this.mapScale);g.stroke();
+              g.strokeColor = new Color(99, 255, 185, 230);
+              g.moveTo(p.x, p.y);
+              g.lineTo(dest.x, dest.y);
+              g.stroke();
+              g.ellipse(dest.x, dest.y, 10, 10 * groundRatio);
+              g.stroke();
+              if (isRallyAim) {
+                const depR = state.towerStats(tower).deployment * this.mapScale;
+                if (Math.abs(depR - rr) > 1) {
+                  g.fillColor = new Color(69, 242, 141, 32);
+                  g.ellipse(p.x, p.y, depR, depR * groundRatio);
+                  g.fill();
+                  g.lineWidth = 3.2;
+                  g.strokeColor = new Color(185, 255, 200, 235);
+                  g.ellipse(p.x, p.y, depR, depR * groundRatio);
+                  g.stroke();
+                }
               }
             }
           }
@@ -789,59 +962,64 @@ export class BattleRenderer {
       g.fill();
     }
 
-    // P1-10: Castle / Base HP bar above the gatehouse, flashing red on hit
-    const basePos = this.mapToScreen(state.mapData.base.x, state.mapData.base.y);
-    const barW = 74;
-    const barH = 8;
-    const by = basePos.y + 38;
-    const hpFrac = Math.max(0, Math.min(1, state.baseHp / Math.max(1, state.baseMaxHp)));
-    const flash = this.baseHitFlash > 0 && Math.floor(this.baseHitFlash * 16) % 2 === 0;
-    g.fillColor = flash ? new Color(255, 65, 65, 240) : new Color(18, 16, 14, 225);
-    g.roundRect(basePos.x - barW * 0.5 - 2, by - 2, barW + 4, barH + 4, 4);
-    g.fill();
-    g.fillColor = new Color(36, 20, 22, 235);
-    g.roundRect(basePos.x - barW * 0.5, by, barW, barH, 3);
-    g.fill();
-    g.fillColor = flash
-      ? new Color(255, 110, 110, 255)
-      : hpFrac > 0.5
-        ? new Color(76, 226, 134, 255)
-        : hpFrac > 0.25
-          ? new Color(255, 198, 72, 255)
-          : new Color(245, 76, 76, 255);
-    if (hpFrac > 0) {
-      g.roundRect(basePos.x - barW * 0.5, by, Math.max(4, barW * hpFrac), barH, 3);
+    // Castle edge red glow feedback on enemy leak (floating castle HP bar removed; top 20/20 shows base HP)
+    if (this.baseHitFlash > 0) {
+      const basePos = this.mapToScreen(state.mapData.base.x, state.mapData.base.y);
+      const u = Math.min(1, this.baseHitFlash / 0.45);
+      const pulse = 0.55 + 0.45 * Math.sin(this.baseHitFlash * 28);
+      const alphaOuter = Math.round(135 * u * pulse);
+      const alphaRim = Math.round(215 * u * pulse);
+      g.fillColor = new Color(255, 52, 52, Math.round(48 * u * pulse));
+      g.roundRect(basePos.x - 54, basePos.y - 26, 108, 62, 16);
       g.fill();
+      g.lineWidth = 4.5;
+      g.strokeColor = new Color(255, 68, 68, alphaOuter);
+      g.roundRect(basePos.x - 52, basePos.y - 24, 104, 58, 14);
+      g.stroke();
+      g.lineWidth = 2.0;
+      g.strokeColor = new Color(255, 165, 150, alphaRim);
+      g.roundRect(basePos.x - 48, basePos.y - 20, 96, 50, 12);
+      g.stroke();
     }
 
     const cmdPos = this.mapToScreen(state.commander.x, state.commander.y);
     const cmdCfg = ConfigStore.getHero(state.commander.heroId);
-    g.lineWidth = 3;
-    g.strokeColor =
-      state.commander.respawnTimer > 0
-        ? new Color(150, 150, 165, 150)
-        : hexToColor(cmdCfg.colorHex, 235);
-    g.circle(cmdPos.x, cmdPos.y, 26);
-    g.stroke();
+    // Feathered olive-brown ground shadow under commander's feet
+    g.fillColor = new Color(26, 36, 18, 52);
+    g.ellipse(cmdPos.x + 2, cmdPos.y - 5, 22, 8.5);
+    g.fill();
+    g.fillColor = new Color(22, 30, 14, 92);
+    g.ellipse(cmdPos.x + 2, cmdPos.y - 5, 15, 5.5);
+    g.fill();
+
+    if (
+      state.commander.respawnTimer <= 0 &&
+      (state.commander.moving ||
+        inputMode.type === 'aim_commander_skill' ||
+        state.commander.animState === 'cast')
+    ) {
+      g.lineWidth = 2.2;
+      g.strokeColor = hexToColor(cmdCfg.colorHex, 200);
+      g.ellipse(cmdPos.x, cmdPos.y - 4, 24, 10);
+      g.stroke();
+    }
 
     if (
       state.commander.respawnTimer <= 0 &&
       (state.commander.moving || inputMode.type === 'aim_commander_skill')
     ) {
+      const cmdR = state.commander.range * this.mapScale;
       g.lineWidth = 1.6;
       g.strokeColor = new Color(120, 220, 255, 80);
-      g.circle(cmdPos.x, cmdPos.y, state.commander.range * this.mapScale);
+      g.ellipse(cmdPos.x, cmdPos.y, cmdR, cmdR * 0.76);
       g.stroke();
     }
 
     if (inputMode.type === 'aim_commander_skill') {
+      const skillR = cmdCfg.commanderStats.skillRange * this.mapScale;
       g.lineWidth = 2.5;
       g.strokeColor = new Color(255, 220, 80, 200);
-      g.circle(
-        cmdPos.x,
-        cmdPos.y,
-        cmdCfg.commanderStats.skillRange * this.mapScale,
-      );
+      g.ellipse(cmdPos.x, cmdPos.y, skillR, skillR * 0.76);
       g.stroke();
     }
 
@@ -855,17 +1033,14 @@ export class BattleRenderer {
       g.moveTo(cmdPos.x, cmdPos.y);
       g.lineTo(dest.x, dest.y);
       g.stroke();
-      g.circle(dest.x, dest.y, 10);
+      g.ellipse(dest.x, dest.y, 10, 7.6);
       g.stroke();
     }
   }
 
   private getTowerRange(state: GameState, tower: TowerInstance): number {
-    if (tower.facility === 'barracks' && tower.heroId) {
-      return (
-        tower.heroRange ??
-        ConfigStore.getHero(tower.heroId).garrisonStats.range
-      );
+    if (tower.facility === 'barracks') {
+      return state.towerStats(tower).deployment;
     }
     if (tower.facility === 'prism') {
       return state.towerStats(tower).range;
@@ -880,39 +1055,97 @@ export class BattleRenderer {
     const g = this.linkGfx;
     g.clear();
 
+    const crownY = 55;
     const { supportBeams, idleEdges } = getTowerScreenLinks(state.prismNetwork.getSnapshots());
-    // 1. 待机态（K=0）：展示同联动网络光棱塔之间的微弱共振细线
+    // 1. 待机态（K=0）：展示同联动网络光棱塔之间的微弱共振细线（晶体冠部直连）
     for (const edge of idleEdges) {
       const p0 = this.mapToScreen(edge.from.x, edge.from.y);
       const p1 = this.mapToScreen(edge.to.x, edge.to.y);
+      p0.y += crownY;
+      p1.y += crownY;
       g.lineWidth = 2.0;
-      g.strokeColor = new Color(90, 224, 255, 58);
+      g.strokeColor = new Color(90, 224, 255, 72);
       g.moveTo(p0.x, p0.y);
       g.lineTo(p1.x, p1.y);
       g.stroke();
     }
 
-    // 2. 活跃态（K>=1）：每座空闲充能塔（N-K）向距离最近的攻击主体发射细充能光束与流动能量点
+    // 2. 活跃态（K>=1）：按塔等级增强能量球脉冲与 Lv.4+ 螺旋光纹
     for (const beam of supportBeams) {
       const fp = this.mapToScreen(beam.from.x, beam.from.y);
       const mp = this.mapToScreen(beam.to.x, beam.to.y);
-      g.lineWidth = 4.2;
-      g.strokeColor = new Color(0, 229, 255, 118);
+      fp.y += crownY;
+      mp.y += crownY;
+      const fromTower = state.towers.find(
+        (t) => t.facility === 'prism' && Math.abs(t.x - beam.from.x) < 4 && Math.abs(t.y - beam.from.y) < 4,
+      );
+      const toTower = state.towers.find(
+        (t) => t.facility === 'prism' && Math.abs(t.x - beam.to.x) < 4 && Math.abs(t.y - beam.to.y) < 4,
+      );
+      const linkLv = Math.max(fromTower?.level ?? 1, toTower?.level ?? 1);
+      const pCfg = getTowerVisualConfig('prism', linkLv);
+
+      g.lineWidth = 4.5 + pCfg.attack.beamWidthBonus * 0.35;
+      g.strokeColor = new Color(0, 229, 255, 128);
       g.moveTo(fp.x, fp.y);
       g.lineTo(mp.x, mp.y);
       g.stroke();
       g.lineWidth = 1.6;
-      g.strokeColor = new Color(210, 252, 255, 225);
+      g.strokeColor = new Color(215, 254, 255, 235);
       g.moveTo(fp.x, fp.y);
       g.lineTo(mp.x, mp.y);
       g.stroke();
 
-      const t = (this.pulseClock * 1.8) % 1;
-      const dotX = fp.x + (mp.x - fp.x) * t;
-      const dotY = fp.y + (mp.y - fp.y) * t;
-      g.fillColor = new Color(235, 255, 255, 255);
-      g.circle(dotX, dotY, 3.6);
-      g.fill();
+      // Lv.4+: helical light ribbon winding along the support beam
+      if (pCfg.attack.linkSpiral) {
+        const len = Math.max(1, Math.hypot(mp.x - fp.x, mp.y - fp.y));
+        const nx = -(mp.y - fp.y) / len;
+        const ny = (mp.x - fp.x) / len;
+        g.strokeColor = new Color(185, 250, 255, 175);
+        g.lineWidth = 1.3;
+        const steps = 16;
+        for (let sIdx = 0; sIdx <= steps; sIdx++) {
+          const u = sIdx / steps;
+          const wave = Math.sin(u * 16 - this.pulseClock * 10) * 5.2;
+          const sx = fp.x + (mp.x - fp.x) * u + nx * wave;
+          const sy = fp.y + (mp.y - fp.y) * u + ny * wave;
+          if (sIdx === 0) g.moveTo(sx, sy);
+          else g.lineTo(sx, sy);
+        }
+        g.stroke();
+      }
+
+      const pulseCount = Math.max(1, pCfg.attack.linkPulseCount);
+      for (let pIdx = 0; pIdx < pulseCount; pIdx++) {
+        const t = (this.pulseClock * 2.1 + pIdx / pulseCount) % 1;
+        const dotX = fp.x + (mp.x - fp.x) * t;
+        const dotY = fp.y + (mp.y - fp.y) * t;
+        g.fillColor = new Color(235, 255, 255, 255);
+        g.circle(dotX, dotY, 3.2 + linkLv * 0.25);
+        g.fill();
+      }
+      g.strokeColor = new Color(165, 250, 255, 180);
+      g.lineWidth = 1.6;
+      g.circle(mp.x, mp.y, 7 + Math.sin(this.pulseClock * 8) * 1.5);
+      g.stroke();
+    }
+
+    // 3. Matrix Lv.2+ faint ground connection lines between nearby elemental matrix towers
+    const matrixTowers = state.towers.filter((t) => t.facility === 'matrix' && t.level >= 2);
+    for (let i = 0; i < matrixTowers.length; i++) {
+      for (let j = i + 1; j < matrixTowers.length; j++) {
+        const a = matrixTowers[i];
+        const b = matrixTowers[j];
+        if (Math.hypot(a.x - b.x, a.y - b.y) > 260) continue;
+        const pa = this.mapToScreen(a.x, a.y);
+        const pb = this.mapToScreen(b.x, b.y);
+        const elCol = hexToColor(ConfigStore.elements[a.element ?? state.activeElement].colorHex, 72);
+        g.strokeColor = elCol;
+        g.lineWidth = 1.6;
+        g.moveTo(pa.x, pa.y - 4);
+        g.lineTo(pb.x, pb.y - 4);
+        g.stroke();
+      }
     }
 
     for (const z of state.zones) {
@@ -1119,16 +1352,17 @@ export class BattleRenderer {
       ? new Color(130, 130, 145, 140)
       : Color.WHITE;
 
-    const xpRatio =
-      cmd.xpToNext > 0 ? cmd.xp / Math.max(1, cmd.xpToNext) : 1;
-    this.drawHeroBars(
-      this.commanderView.hpBg,
-      cmd.hp / Math.max(1, cmd.maxHp),
-      cmd.mp / Math.max(1, cmd.maxMp),
-      xpRatio,
-      46,
-      !downed,
-    );
+    this.commanderView.hpBg.clear();
+    if (!downed) {
+      this.drawHeroBars(
+        pos.x,
+        pos.y + 42,
+        cmd.hp / Math.max(1, cmd.maxHp),
+        cmd.mp / Math.max(1, cmd.maxMp),
+        38,
+        true,
+      );
+    }
 
     if (downed) {
       this.commanderView.badgeLabel.string = `复活 ${Math.ceil(cmd.respawnTimer)}s`;
@@ -1139,51 +1373,9 @@ export class BattleRenderer {
     }
   }
 
-  // Local coordinates of the 74 x 89 building sprite. Draw once per upgrade.
-  private paintUpgrade(g:Graphics,t:TowerInstance){
+  // All hard-edged procedural upgrade polygons removed; level progression uses tower scale, 1~5 rank pips & shader/overlay VFX.
+  private paintUpgrade(g: Graphics, _t: TowerInstance) {
     g.clear();
-    if(t.level<2)return;
-    const gold=t.level>=3;
-    const trim=hexToColor(gold?'#FFDC79':'#C1DBE9');
-    const ink=hexToColor('#392635');
-    const accent=hexToColor(t.element?ConfigStore.elements[t.element].colorHex:ConfigStore.facilities[t.facility].colorHex);
-    const shape=(color:Color,points:number[])=>{
-      g.fillColor=color;g.strokeColor=ink;g.lineWidth=1.6;
-      g.moveTo(points[0],points[1]);
-      for(let i=2;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
-      g.close();g.fill();g.stroke();
-    };
-    const gem=(x:number,y:number,r:number)=>{
-      shape(accent,[x,y+r*1.55,x+r,y,x,y-r*1.55,x-r,y]);
-      g.fillColor=Color.WHITE;g.circle(x-1,y+2,1.4);g.fill();
-    };
-    for(const d of [-1,1]){
-      const x=d*32;
-      shape(trim,[d*18,-34,d*37,-26,d*39,-14,d*32,-19,d*29,-25,d*18,-29]);
-      if(t.facility==='barracks'){
-        g.fillColor=trim;g.fillRect(x-1.5,-22,3,gold?54:40);
-        const y=gold?31:17;
-        shape(hexToColor(gold?'#CB3430':'#326AAF'),[x,y,x+16*d,y-5,x+12*d,y-10,x+17*d,y-15,x,y-12]);
-        if(gold)gem(x,y+3,3);
-      }else if(t.facility==='prism'){
-        shape(trim,[x,-18,d*44,-2,d*41,gold?28:14,d*34,2,d*27,-5]);
-        gem(d*39,gold?20:9,gold?5:3);
-      }else if(t.facility==='matrix'){
-        g.strokeColor=trim;g.lineWidth=2;
-        g.moveTo(x,-15);g.lineTo(d*43,4);g.lineTo(x,25);g.stroke();
-        gem(d*43,4,5);if(gold)gem(x,25,4);
-      }else{
-        shape(trim,[d*23,-24,d*40,-16,d*43,9,d*34,19,d*24,8]);
-        for(let i=0;i<(gold?3:2);i++){
-          g.fillColor=ink;g.fillRect(x-4,i*7-12,9,5);
-          g.fillColor=accent;g.fillRect(x-3,i*7-11,7,3);
-        }
-      }
-    }
-    if(gold){
-      shape(trim,[-15,33,-19,46,-7,40,0,52,7,40,19,46,15,33]);
-      gem(0,41,5);
-    }
   }
 
   private syncTowers(state: GameState, dt: number, tier: QualityTier = 'high'): void {
@@ -1208,7 +1400,7 @@ export class BattleRenderer {
           0.16,
         );
         const building = createUINode('FacilitySprite', 74, 89);
-        building.setPosition(0, 30, 0);
+        building.setPosition(0, 27, 0);
         const facilitySprite = building.addComponent(Sprite);
         facilitySprite.sizeMode = Sprite.SizeMode.CUSTOM;
         facilitySprite.trim = false;
@@ -1225,14 +1417,18 @@ export class BattleRenderer {
           }
           stand.setSiblingIndex(1);
         }
-        const trim=createUINode('RankOrnaments',120,116);
+        const trim = createUINode('RankOrnaments', 120, 116);
         building.addChild(trim);
+        const backModNode = createUINode('BackSubClassModules', 120, 130);
+        building.addChild(backModNode);
         const partPivot = createUINode('AttackPartPivot', 74, 89);
         const partSprite = partPivot.addComponent(Sprite);
         partSprite.sizeMode = Sprite.SizeMode.CUSTOM;
         partSprite.trim = false;
         partPivot.active = false;
         building.addChild(partPivot);
+        const frontModNode = createUINode('FrontSubClassModules', 120, 130);
+        building.addChild(frontModNode);
         const overlayNode = createUINode('FacilityAnimOverlay', 120, 130);
         building.addChild(overlayNode);
         view = {
@@ -1240,60 +1436,69 @@ export class BattleRenderer {
           facilitySprite,
           partPivot,
           partSprite,
+          backModuleGfx: backModNode.addComponent(Graphics),
+          frontModuleGfx: frontModNode.addComponent(Graphics),
           ornament: trim.addComponent(Graphics),
           overlayGfx: overlayNode.addComponent(Graphics),
         };
         this.towerViews.set(tower.slotId, view);
       }
 
-      const base=this.mapToScreen(tower.x,tower.y);
-      const pos=tower.guard&&tower.heroId?this.mapToScreen(tower.guard.x,tower.guard.y):base;
-      const baseScale = 1 + 0.07 * (tower.level - 1);
+      const base = this.mapToScreen(tower.x, tower.y);
+      const pos = tower.guard && tower.heroId ? this.mapToScreen(tower.guard.x, tower.guard.y) : base;
+      const spec = resolveTowerRenderSpec(tower, state.activeElement, state.activeSuperweapon);
+      const baseScale = LEVEL_EVOLUTION_CONFIG[spec.level].scale;
       const preCharge = this.computeTowerPreCharge(state, tower);
       this.towerAnim.computeTransform(tower.slotId, baseScale, dt, this.towerTx, preCharge);
       if (this.towerTx.justLanded) {
         this.particles.emitBuildDust(base.x, base.y, 12, tier);
         this.groundEffects.addDecal('dust_ring', base.x, base.y - 6, 30, 1.4, tier);
       }
-      view.badgeLabel.node.setPosition(base.x-pos.x,base.y-pos.y-34,0);
-      view.facilitySprite.node.setPosition(base.x-pos.x+this.towerTx.dx,30+base.y-pos.y+this.towerTx.dy,0);
-      view.root.getChildByName('GarrisonStand')?.setPosition(Math.abs(base.x-pos.x)+Math.abs(base.y-pos.y)<5?25:0,13,0);
-      view.facilitySprite.node.setScale(this.towerTx.scaleX,this.towerTx.scaleY,1);
+      view.badgeLabel.node.setPosition(base.x - pos.x, base.y - pos.y - 34, 0);
+      view.facilitySprite.node.setPosition(base.x - pos.x + this.towerTx.dx, 27 + base.y - pos.y + this.towerTx.dy, 0);
+      view.root.getChildByName('GarrisonStand')?.setPosition(Math.abs(base.x - pos.x) + Math.abs(base.y - pos.y) < 5 ? 25 : 0, 13, 0);
+      view.facilitySprite.node.setScale(this.towerTx.scaleX, this.towerTx.scaleY, 1);
       view.root.setPosition(pos.x, pos.y + 8, 0);
 
-      const facilityId = tower.facility === 'matrix'
-        ? 'matrix-' + (tower.element??state.activeElement)
-        : tower.facility === 'superweapon'
-          ? 'superweapon-' + state.activeSuperweapon
-          : tower.facility;
-      const appearance=facilityId+'-'+tower.level;
-      if(view.appearance!==appearance){
-        view.appearance=appearance;
-        this.paintUpgrade(view.ornament,tower);
+      const stage = state.run?.stage ?? 5;
+      const ambientTint = this.getStageAmbientTint(stage);
+      const appearance = `${spec.baseType}:${spec.themeId}:${spec.subClass}:${spec.level}`;
+      if (view.appearance !== appearance) {
+        view.appearance = appearance;
+        this.paintUpgrade(view.ornament, tower);
       }
-      const layeredBase = this.assets.facilitySprites.get(facilityId + '-base');
-      const layeredPart = this.assets.facilitySprites.get(facilityId + '-part');
-      const hasLayeredArt = Boolean(layeredBase && layeredPart);
-      const frame = hasLayeredArt ? layeredBase : this.assets.facilitySprites.get(facilityId);
-      if (frame && view.facilitySprite.spriteFrame !== frame) {
-        view.facilitySprite.spriteFrame = frame;
-      }
-      if (view.partPivot && view.partSprite) {
-        if (hasLayeredArt && layeredPart) {
-          view.partPivot.active = true;
-          if (view.partSprite.spriteFrame !== layeredPart) {
-            view.partSprite.spriteFrame = layeredPart;
-          }
-          this.animateLayeredTowerPart(view.partPivot, tower, state);
-        } else {
-          view.partPivot.active = false;
-        }
-      }
-      this.towerAnim.drawFacilityOverlay(view.overlayGfx, tower, state, this.pulseClock, hasLayeredArt);
+      const animState = this.towerAnim.getOrCreateState(tower.slotId);
+      const hasLayeredArt = this.towerComposer.applyThemedBody(
+        view,
+        spec,
+        this.assets.facilitySprites,
+        ambientTint,
+        this.towerTx,
+        animState,
+        state,
+        stage,
+        this.pulseClock,
+      );
+      this.towerComposer.renderSubClassModules(
+        view.backModuleGfx,
+        view.frontModuleGfx,
+        spec,
+        animState,
+        this.pulseClock,
+        hasLayeredArt,
+      );
+      this.towerComposer.renderLevelEvolutionFx(
+        view.overlayGfx,
+        spec,
+        tower,
+        state,
+        animState,
+        this.pulseClock,
+        hasLayeredArt,
+      );
 
-      if (tower.facility !== 'barracks') {
-        view.hpBg.clear();
-      }
+      view.hpBg.clear();
+      view.badgeLabel.string = '';
       if (tower.facility === 'barracks' && tower.heroId) {
         const heroCfg = ConfigStore.getHero(tower.heroId);
         const downed = (tower.heroRespawnTimer ?? 0) > 0;
@@ -1309,49 +1514,31 @@ export class BattleRenderer {
           : Color.WHITE;
         const maxHp = tower.heroMaxHp ?? heroCfg.garrisonStats.maxHp;
         const maxMp = tower.heroMaxMp ?? heroCfg.garrisonStats.maxMp;
-        const xpToNext = tower.heroXpToNext ?? 0;
-        const xpRatio = xpToNext > 0 ? (tower.heroXp ?? 0) / xpToNext : 1;
-        this.drawHeroBars(
-          view.hpBg,
-          (tower.heroHp ?? maxHp) / Math.max(1, maxHp),
-          (tower.heroMp ?? 0) / Math.max(1, maxMp),
-          xpRatio,
-          42,
-          false,
-        );
+        if (!downed) {
+          this.drawHeroBars(
+            pos.x,
+            pos.y + 42,
+            (tower.heroHp ?? maxHp) / Math.max(1, maxHp),
+            (tower.heroMp ?? 0) / Math.max(1, maxMp),
+            34,
+            false,
+          );
+        }
         if (downed) {
           view.badgeLabel.string = `复活 ${Math.ceil(tower.heroRespawnTimer ?? 0)}s`;
           view.badgeLabel.color = new Color(255, 130, 130, 255);
-        } else {
-          view.badgeLabel.string = `兵营 Lv${tower.level}`;
-          view.badgeLabel.color = new Color(170, 235, 255, 255);
         }
-      } else if (tower.facility === 'prism') {
-        // Unified transform lives in towerAnim.computeTransform (never overwrite scale here).
-        const roleTag = getPrismRoleLabel(
-          tower.prismRole,
-          tower.prismNetworkSize ?? 1,
-          tower.prismActiveCount ?? 0,
-          tower.prismMultiplier,
-        );
-        view.badgeLabel.string = `${roleTag} Lv${tower.level}`;
-        view.badgeLabel.color =
-          tower.prismRole === 'active' && tower.prismMultiplier >= 2
-            ? new Color(255, 228, 120, 255)
-            : tower.prismRole === 'support'
-              ? new Color(110, 212, 245, 235)
-              : new Color(130, 245, 255, 255);
-      } else if (tower.facility === 'matrix') {
-        const elCfg = ConfigStore.elements[tower.element??state.activeElement];
-        const col = hexToColor(elCfg.colorHex);
-        view.badgeLabel.string = `${elCfg.name} Lv${tower.level}`;
-        view.badgeLabel.color = col;
-      } else if (tower.facility === 'superweapon') {
-        const swCfg = ConfigStore.superweapons[state.activeSuperweapon];
-        view.badgeLabel.string = `${swCfg.name} Lv${tower.level}`;
-        view.badgeLabel.color = new Color(255, 210, 130, 255);
       }
+      view.badgeLabel.node.active = view.badgeLabel.string.length > 0;
     }
+  }
+
+  private getStageAmbientTint(stage: number): Color {
+    if (stage === 15) return new Color(240, 212, 182, 255);
+    if (stage === 12) return new Color(206, 214, 238, 255);
+    if (stage === 7) return new Color(226, 236, 244, 255);
+    if (stage === 2 || stage === 9) return new Color(222, 230, 204, 255);
+    return new Color(235, 222, 188, 255);
   }
 
   /**
@@ -1361,8 +1548,8 @@ export class BattleRenderer {
   private computeTowerPreCharge(state: GameState, tower: TowerInstance): number {
     if (tower.facility !== 'prism' && tower.facility !== 'matrix') return 0;
     if (tower.facility === 'prism' && tower.prismRole !== 'active' && !tower.isPrismMain) return 0;
-    const preWindow = 0.18;
-    if (tower.attackTimer <= 0 || tower.attackTimer > preWindow) return 0;
+    const preWindow = getTowerVisualConfig(tower.facility, tower.level).preChargeSec;
+    if (preWindow <= 0 || tower.attackTimer <= 0 || tower.attackTimer > preWindow) return 0;
     const range = state.towerStats(tower).range;
     const rangeSq = range * range;
     for (const e of state.enemies) {
@@ -1374,75 +1561,6 @@ export class BattleRenderer {
       }
     }
     return 0;
-  }
-
-  /**
-   * Drives the independent moving painted layer (`*-part.png`) on top of the static base (`*-base.png`).
-   * Keeps the building foundation grounded while crystals float, flags sway, cores pulse, and gears turn.
-   */
-  private animateLayeredTowerPart(partPivot: Node, tower: TowerInstance, state: GameState): void {
-    const st = this.towerAnim.getState(tower.slotId);
-    const t = this.pulseClock + (st?.idlePhase ?? 0);
-    const pre = this.towerTx.preCharge;
-    const rec = this.towerTx.recoilAmount;
-    let px = 0;
-    let py = 0;
-    let sx = 1;
-    let sy = 1;
-    let angle = 0;
-
-    if (tower.facility === 'prism') {
-      // Floating crystal prism bobs smoothly, contracts during pre-charge, kicks back on laser fire
-      py = Math.sin(t * 2.8) * 3.4 - pre * 2.8 + rec * this.towerTx.recoilDirY * 3.2;
-      px = -rec * this.towerTx.recoilDirX * 3.2;
-      sx = 1 - pre * 0.1 + rec * 0.08;
-      sy = 1 - pre * 0.08 + rec * 0.1;
-      angle = Math.sin(t * 1.6) * 2.4;
-    } else if (tower.facility === 'matrix') {
-      const el = tower.element ?? state.activeElement;
-      if (el === 'ice') {
-        py = Math.sin(t * 2.5) * 3.2 - pre * 2.2;
-        sx = 1 + pre * 0.06;
-        sy = 1 + pre * 0.06;
-      } else if (el === 'fire') {
-        py = Math.sin(t * 6.0) * 1.4 + rec * 2.4;
-        sx = 1 + Math.sin(t * 9.5) * 0.035 + pre * 0.08;
-        sy = 1 + Math.cos(t * 8.2) * 0.045 + pre * 0.08;
-      } else if (el === 'electric') {
-        py = Math.sin(t * 3.4) * 2.2 - pre * 2.0;
-        angle = Math.sin(t * 5.2) * 3.0;
-        sx = 1 + pre * 0.07;
-        sy = 1 + pre * 0.07;
-      } else if (el === 'poison') {
-        py = Math.sin(t * 2.2) * 1.8;
-        sx = 1 + Math.sin(t * 3.2) * 0.04 + pre * 0.05;
-        sy = 1 - Math.sin(t * 3.2) * 0.04 - pre * 0.05;
-      } else {
-        // dark matrix slow vortex breathe
-        py = Math.sin(t * 2.0) * 2.6;
-        sx = 1 - pre * 0.12 + rec * 0.1;
-        sy = 1 - pre * 0.12 + rec * 0.1;
-        angle = Math.sin(t * 1.5) * 4.5;
-      }
-      px -= rec * this.towerTx.recoilDirX * 2.8;
-      py += rec * this.towerTx.recoilDirY * 2.4;
-    } else if (tower.facility === 'barracks') {
-      // Pennant banner flutters gently in the wind while remaining attached to the flagpole
-      px = Math.sin(t * 3.8) * 0.6;
-      py = Math.sin(t * 4.4) * 0.7;
-      angle = Math.sin(t * 4.2) * 3.6;
-      sx = 1 + Math.sin(t * 5.2) * 0.035;
-    } else if (tower.facility === 'superweapon') {
-      // Circular reactor iris rotates continuously inside its golden bezel cavity
-      const ready = state.superweaponCooldown <= 0;
-      angle = -((t * (ready ? 52 : 18)) % 360);
-      sx = ready ? 1 + 0.035 * (0.5 + 0.5 * Math.sin(t * 5.5)) : 1;
-      sy = sx;
-    }
-
-    partPivot.setPosition(px, py, 0);
-    partPivot.setScale(sx, sy, 1);
-    partPivot.angle = angle;
   }
 
   public getEnemyViewForTest(uid: number): UnitView | undefined {
@@ -1485,11 +1603,14 @@ export class BattleRenderer {
       if (!activeIds.has(uid)) {
         view.root.destroy();
         this.allyViews.delete(uid);
+        this.allyVisualState.delete(uid);
       }
     }
 
     for (const ally of state.allies) {
       let view = this.allyViews.get(ally.uid);
+      const homeTower = ally.slot ? state.getTowerAtSlot(ally.slot) : undefined;
+      const bCfg = getTowerVisualConfig('barracks', homeTower?.level ?? 1);
       if (!view) {
         const clipKey =
           ally.sourceEnemyId === 'super-giant'
@@ -1506,24 +1627,106 @@ export class BattleRenderer {
         view.sprite.color =
           ally.kind === 'super_giant'
             ? new Color(255, 235, 130, 255)
-            : new Color(175, 255, 210, 255);
+            : new Color(218, 236, 198, 255);
         this.allyViews.set(ally.uid, view);
+        if (bCfg.attack.summonGoldFlash && homeTower) {
+          this.transientEffects.push({
+            kind: 'ring',
+            style: 'summon',
+            duration: 0.45,
+            remaining: 0.45,
+            color: new Color(255, 224, 118, 255),
+            x: homeTower.x,
+            y: homeTower.y,
+            radius: 42,
+          });
+        }
       }
 
       const pos = this.mapToScreen(ally.x, ally.y);
       view.root.setPosition(pos.x, pos.y, 0);
-      if(ally.slot){
-        const ring=this.floorGfx;
-        ring.strokeColor=new Color(79,245,236,245);ring.lineWidth=2;
-        ring.ellipse(pos.x,pos.y-6,10,4);ring.stroke();
+      if (ally.slot) {
+        const sh = this.floorGfx;
+        sh.fillColor = new Color(24, 34, 18, 66);
+        sh.ellipse(pos.x + 1, pos.y - 6, 11, 4.5);
+        sh.fill();
+        sh.fillColor = new Color(18, 26, 14, 102);
+        sh.ellipse(pos.x + 1, pos.y - 6, 7.5, 3.0);
+        sh.fill();
+      }
+      const prev = this.allyVisualState.get(ally.uid);
+      const isAttacking = ally.animState === 'attack';
+      if (prev) {
+        // Lv.3+ melee blade slash arc & Lv.5 elite shockwave
+        if (isAttacking && !prev.wasAttacking && bCfg.attack.meleeSlash) {
+          this.transientEffects.push({
+            kind: 'slash',
+            duration: 0.22,
+            remaining: 0.22,
+            color: new Color(240, 248, 255, 255),
+            x: ally.x + (ally.facingRight ? 16 : -16),
+            y: ally.y - 8,
+            radius: 20,
+            angle: ally.facingRight ? 0 : Math.PI,
+          });
+          if (bCfg.attack.eliteShockwave) {
+            this.transientEffects.push({
+              kind: 'ring',
+              duration: 0.28,
+              remaining: 0.28,
+              color: new Color(255, 224, 118, 255),
+              x: ally.x,
+              y: ally.y,
+              radius: 28,
+            });
+          }
+        }
+        // Lv.4+ charge afterimage ghosts
+        prev.ghostCd = Math.max(0, prev.ghostCd - dt);
+        if (bCfg.attack.chargeGhost && ally.animState === 'move' && prev.ghostCd <= 0 && Math.hypot(ally.x - prev.x, ally.y - prev.y) > 1.5) {
+          prev.ghostCd = 0.09;
+          this.transientEffects.push({
+            kind: 'afterimage',
+            duration: 0.2,
+            remaining: 0.2,
+            color: new Color(210, 236, 200, 150),
+            x: ally.x,
+            y: ally.y,
+            radius: 12,
+          });
+        }
+        // Lv.4+ metallic block sparks when taking damage
+        if (bCfg.attack.blockSparks && ally.hp < prev.hp) {
+          this.particles.emitHitBurst(pos.x, pos.y + 8, 'armor', false, 'high');
+        }
+        prev.x = ally.x;
+        prev.y = ally.y;
+        prev.hp = ally.hp;
+        prev.wasAttacking = isAttacking;
+      } else {
+        this.allyVisualState.set(ally.uid, {
+          x: ally.x,
+          y: ally.y,
+          hp: ally.hp,
+          wasAttacking: isAttacking,
+          ghostCd: 0,
+        });
       }
       view.driver.play(ally.animState, ally.facingRight, dt, pos);
-      if(ally.hp>=ally.maxHp)view.hpBg.clear();else this.drawHpBar(
-        view.hpBg,
-        ally.hp / Math.max(1, ally.maxHp),
-        new Color(70, 240, 150, 255),
-        ally.kind === 'super_giant' ? 48 : 34,
-      );
+      if (ally.hp >= ally.maxHp) {
+        view.hpBg.clear();
+      } else {
+        const allyBarW =
+          ally.kind === 'super_giant'
+            ? 38
+            : Math.round(Math.max(20, Math.min(28, 24 * (ally.renderScale || 1))));
+        this.drawHpBar(
+          view.hpBg,
+          ally.hp / Math.max(1, ally.maxHp),
+          new Color(98, 214, 136, 242),
+          allyBarW,
+        );
+      }
       view.badgeLabel.string =
         ally.slot?'':ally.kind === 'super_giant'
           ? `超级巨人 ${Math.ceil(ally.lifeTimer)}s`
@@ -1639,13 +1842,16 @@ export class BattleRenderer {
         view.hpBg.clear();
         if (e.dead) view.badgeLabel.string = '';
       } else {
+        const enemyBarW = e.isBoss
+          ? 44
+          : Math.round(Math.max(22, Math.min(36, 26 * (e.renderScale || 1) + (e.elite ? 4 : 0))));
         this.drawHpBar(
           view.hpBg,
           hpRatio,
           e.isBoss
-            ? new Color(255, 165, 40, 255)
-            : new Color(245, 75, 75, 255),
-          e.isBoss ? 52 : 34,
+            ? new Color(246, 68, 56, 255)
+            : new Color(238, 66, 66, 248),
+          enemyBarW,
           uStep.delayedHpRatio,
         );
       }
@@ -1691,57 +1897,63 @@ export class BattleRenderer {
     g.clear();
     const clamped = Math.max(0, Math.min(1, ratio));
     const delayed = Math.max(clamped, Math.min(1, delayedRatio));
-    const y = 38;
-    g.fillColor = new Color(15, 15, 22, 200);
-    g.fillRect(-width * 0.5 - 1, y - 1, width + 2, 7);
+    const h = 3.5;
+    const pad = 0.6;
+    const y = 35;
+    g.fillColor = new Color(14, 16, 22, 165);
+    g.fillRect(-width * 0.5 - pad, y - pad, width + pad * 2, h + pad * 2);
     if (delayed > clamped) {
-      g.fillColor = new Color(255, 232, 165, 215);
-      g.fillRect(-width * 0.5, y, width * delayed, 5);
+      g.fillColor = new Color(255, 236, 185, 195);
+      g.fillRect(-width * 0.5, y, width * delayed, h);
     }
-    g.fillColor = fillColor;
-    g.fillRect(-width * 0.5, y, width * clamped, 5);
+    if (clamped > 0) {
+      g.fillColor = fillColor;
+      g.fillRect(-width * 0.5, y, width * clamped, h);
+    }
   }
 
   private drawHeroBars(
-    g: Graphics,
+    screenX: number,
+    screenY: number,
     hpRatio: number,
     mpRatio: number,
-    xpRatio: number,
     width: number,
     showCrown: boolean,
   ): void {
-    g.clear();
+    const g = this.heroBarGfx;
     const hpClamped = Math.max(0, Math.min(1, hpRatio));
     const mpClamped = Math.max(0, Math.min(1, mpRatio));
-    const xpClamped = Math.max(0, Math.min(1, xpRatio));
+    const left = screenX - width * 0.5;
+    const hpH = 4;
+    const gap = 0.8;
+    const mpH = 2;
+    const pad = 0.7;
+    const totalH = hpH + gap + mpH;
+    const bottomY = screenY - mpH - gap;
 
-    // HP bar (green)
-    const hpY = 40;
-    g.fillColor = new Color(15, 15, 22, 210);
-    g.fillRect(-width * 0.5 - 1, hpY - 1, width + 2, 7);
-    g.fillColor = new Color(80, 235, 130, 255);
-    g.fillRect(-width * 0.5, hpY, width * hpClamped, 5);
+    // Unified thin semi-transparent dark backdrop (renders on HeroBarGfx above regular units)
+    g.fillColor = new Color(14, 18, 26, 175);
+    g.fillRect(left - pad, bottomY - pad, width + pad * 2, totalH + pad * 2);
 
-    // MP bar (blue)
-    const mpY = 34;
-    g.fillColor = new Color(15, 15, 22, 210);
-    g.fillRect(-width * 0.5 - 1, mpY - 1, width + 2, 5);
-    g.fillColor = new Color(80, 175, 255, 255);
-    g.fillRect(-width * 0.5, mpY, width * mpClamped, 3.5);
+    // HP bar (soft ally green, 4px)
+    if (hpClamped > 0) {
+      g.fillColor = new Color(96, 218, 138, 248);
+      g.fillRect(left, screenY, width * hpClamped, hpH);
+    }
 
-    // XP bar (gold)
-    const xpY = 30;
-    g.fillColor = new Color(15, 15, 22, 200);
-    g.fillRect(-width * 0.5 - 1, xpY - 1, width + 2, 4);
-    g.fillColor = new Color(255, 210, 70, 255);
-    g.fillRect(-width * 0.5, xpY, width * xpClamped, 2.5);
+    // MP bar (clear blue, 2px tucked directly under HP bar)
+    if (mpClamped > 0) {
+      g.fillColor = new Color(74, 176, 255, 245);
+      g.fillRect(left, bottomY, width * mpClamped, mpH);
+    }
 
     if (showCrown) {
-      g.fillColor = new Color(255, 215, 64, 255);
-      g.moveTo(0, 62);
-      g.lineTo(-7, 52);
-      g.lineTo(0, 48);
-      g.lineTo(7, 52);
+      const cy = screenY + hpH + 5;
+      g.fillColor = new Color(255, 218, 86, 245);
+      g.moveTo(screenX, cy + 4);
+      g.lineTo(screenX - 4, cy);
+      g.lineTo(screenX, cy - 3);
+      g.lineTo(screenX + 4, cy);
       g.close();
       g.fill();
     }
@@ -1793,13 +2005,13 @@ export class BattleRenderer {
       if (eff.kind === 'laser' && eff.points && eff.points.length >= 2) {
         const a = pos(eff.points[0]);
         const b = pos(eff.points[1]);
-        a.y += 20;
+        a.y += 55;
         const feeders = (eff.feeders ?? []).slice(0, 8).map((f) => {
           const fp = pos(f);
-          fp.y += 20;
+          fp.y += 55;
           return fp;
         });
-        this.projectileEffects.drawPrismLaser(g, a, b, feeders, eff.power ?? 1, fade, t, eff.color);
+        this.projectileEffects.drawPrismLaser(g, a, b, feeders, eff.power ?? 1, fade, t, eff.color, eff.level ?? 1);
       } else if (eff.kind === 'chain' && eff.points) {
         for (let i = 1; i < Math.min(eff.points.length, 12); i++) {
           const a = pos(eff.points[i - 1]);
@@ -1825,9 +2037,12 @@ export class BattleRenderer {
           : (eff.radius ?? 80) * this.mapScale;
         const radius = range * (.22 + .78 * t);
         if (eff.kind === 'nuke') {
+          const layers = Math.max(1, eff.layers ?? 1);
           ring(p.x, p.y, radius, 18, ink(70));
           ring(p.x, p.y, radius, 5, ink(230, white));
-          ring(p.x, p.y, Math.max(2, radius * .79), 4, ink(195));
+          for (let l = 1; l <= layers; l++) {
+            ring(p.x, p.y, Math.max(2, radius * (0.88 - l * 0.14)), 3.5, ink(195 - l * 20));
+          }
         } else if(eff.style==='ascend'||eff.style==='sigil'){
           const up=eff.style==='ascend';
           const size=range*(.55+.36*Math.sin(Math.PI*t));
@@ -1946,6 +2161,41 @@ export class BattleRenderer {
           const land = (t - .72) / .28;
           ring(dest.x, dest.y, 10 + 51 * land, 7, ink(250, white));
           ring(dest.x, dest.y, 4 + 34 * land, 4, ink(220));
+          if ((eff.layers ?? 1) >= 3) ring(dest.x, dest.y, 8 + 68 * land, 2.5, ink(175));
+        }
+      } else if (eff.kind === 'slash' && eff.x !== undefined && eff.y !== undefined) {
+        const p = this.mapToScreen(eff.x, eff.y);
+        const rad = eff.radius ?? 20;
+        const baseA = eff.angle ?? 0;
+        g.strokeColor = ink(235, white);
+        g.lineWidth = 3.2 * fade + 1;
+        for (let k = 0; k <= 6; k++) {
+          const ang = baseA - 0.9 + (k / 6) * 1.8;
+          const sx = p.x + Math.cos(ang) * rad;
+          const sy = p.y + 8 + Math.sin(ang) * rad * 0.7;
+          if (k === 0) g.moveTo(sx, sy);
+          else g.lineTo(sx, sy);
+        }
+        g.stroke();
+      } else if (eff.kind === 'afterimage' && eff.x !== undefined && eff.y !== undefined) {
+        const p = this.mapToScreen(eff.x, eff.y);
+        dot(p.x, p.y + 8, (eff.radius ?? 10) * fade, ink(130));
+      } else if (eff.kind === 'rune_stamp' && eff.x !== undefined && eff.y !== undefined) {
+        const p = this.mapToScreen(eff.x, eff.y);
+        const rad = (eff.radius ?? 24) * (0.65 + 0.35 * t);
+        g.strokeColor = ink(210);
+        g.lineWidth = 1.8;
+        g.ellipse(p.x, p.y, rad, rad * 0.68);
+        g.stroke();
+        for (let k = 0; k < 4; k++) {
+          const a0 = k * (Math.PI / 2) + t * 1.4;
+          const a1 = a0 + Math.PI / 2;
+          line(
+            { x: p.x + Math.cos(a0) * rad, y: p.y + Math.sin(a0) * rad * 0.68 },
+            { x: p.x + Math.cos(a1) * rad, y: p.y + Math.sin(a1) * rad * 0.68 },
+            1.4,
+            ink(225, white),
+          );
         }
       }
     }
@@ -1961,13 +2211,25 @@ export class BattleRenderer {
   ): void {
     const p = this.mapToScreen(mx, my);
     const isCrit = text.includes('暴击');
-    const ox = isCrit ? (Math.random() * 2 - 1) * 18 : (Math.random() * 2 - 1) * 8;
-    const oy = isCrit ? 26 : 16;
+    const numMatch = text.match(/^-(\d+)/);
+    const dmgVal = numMatch ? Number(numMatch[1]) : 0;
+    const isBigDamage = isCrit || dmgVal >= 260;
+    const isRegularDmg = Boolean(numMatch) && !important && !isBigDamage;
 
-    // P2-13: Cap concurrent floating texts (~14 max) and merge/coalesce nearby hits
+    let ox = (Math.random() * 2 - 1) * (isRegularDmg ? 22 : 16);
+    const oy = (isBigDamage ? 28 : 20) + Math.random() * 10;
+
+    // Extra horizontal nudge if another active label spawned very close to prevent overlap over enemies/HP bars
+    const nearbyExisting = this.floatingLabels.find(
+      (fl) => Math.abs(fl.node.position.x - (p.x + ox)) < 22 && Math.abs(fl.node.position.y - (p.y + oy)) < 14,
+    );
+    if (nearbyExisting) {
+      ox += ox >= 0 ? 18 : -18;
+    }
+
     const cap = this.quality.reduced ? 10 : 14;
     if (this.floatingLabels.length >= cap) {
-      if (!important) {
+      if (!important && !isBigDamage) {
         const nearby = this.floatingLabels.find(
           (fl) => Math.abs(fl.node.position.x - (p.x + ox)) < 44 && Math.abs(fl.node.position.y - (p.y + oy)) < 36,
         );
@@ -1980,7 +2242,6 @@ export class BattleRenderer {
         }
         return;
       }
-      // Important text recycles oldest non-expired label when at cap
       const oldest = this.floatingLabels.shift();
       if (oldest) {
         oldest.node.active = false;
@@ -1993,33 +2254,77 @@ export class BattleRenderer {
     node.setPosition(p.x + ox, p.y + oy, 0);
     const label = node.getComponent(Label) ?? node.addComponent(Label);
     label.string = text;
-    label.fontSize = isCrit ? 17 : important ? 20 : 15;
-    label.lineHeight = isCrit ? 19 : important ? 22 : 17;
-    label.isBold = important || isCrit;
-    label.color = hexToColor(colorHex);
+    if (isBigDamage) {
+      label.fontSize = isCrit ? 19 : 17;
+      label.lineHeight = isCrit ? 21 : 19;
+      label.isBold = true;
+      label.outlineWidth = 1.8;
+      label.outlineColor = new Color(24, 14, 10, 235);
+      label.color = isCrit ? hexToColor(colorHex) : hexToColor('#FFD466');
+    } else if (isRegularDmg) {
+      label.fontSize = 12;
+      label.lineHeight = 14;
+      label.isBold = false;
+      label.outlineWidth = 1.0;
+      label.outlineColor = new Color(18, 14, 12, 195);
+      label.color = hexToColor(colorHex);
+    } else {
+      label.fontSize = important ? 17 : 13;
+      label.lineHeight = important ? 19 : 15;
+      label.isBold = important;
+      label.outlineWidth = important ? 1.6 : 1.1;
+      label.outlineColor = new Color(18, 14, 12, 210);
+      label.color = hexToColor(colorHex);
+    }
     label.enableOutline = true;
-    label.outlineWidth = 2;
     if (!node.parent) this.textLayer.addChild(node);
+
+    const isBig = isBigDamage || important;
+    const baseScale = 1;
+    node.setScale(isBig ? 1.18 : 1, isBig ? 1.18 : 1, 1);
+
+    const vx = isRegularDmg
+      ? (ox >= 0 ? 1 : -1) * (14 + Math.random() * 18)
+      : (Math.random() * 2 - 1) * 14;
+    const vy = isRegularDmg ? 54 + Math.random() * 16 : 60;
+    const gravity = isRegularDmg ? 135 : 70;
+    const duration = isRegularDmg ? 0.56 : 0.88;
 
     this.floatingLabels.push({
       node,
       label,
-      vy: important ? 46 : 36,
-      remaining: important ? 1.05 : 0.72,
-      duration: important ? 1.05 : 0.72,
+      vx,
+      vy,
+      gravity,
+      baseScale,
+      isBig,
+      remaining: duration,
+      duration,
     });
   }
 
   private updateFloatingLabels(dt: number): void {
     for (const fl of this.floatingLabels) {
       fl.remaining -= dt;
+      fl.vy -= fl.gravity * dt;
       const pos = fl.node.position;
-      fl.node.setPosition(pos.x, pos.y + fl.vy * dt, 0);
-      const a = Math.max(0, Math.min(255, Math.round((fl.remaining / fl.duration) * 255)));
+      fl.node.setPosition(pos.x + fl.vx * dt, pos.y + fl.vy * dt, 0);
+
+      const age = fl.duration - fl.remaining;
+      const popFrac = Math.min(1, age / (fl.duration * 0.18));
+      const sc = fl.isBig
+        ? fl.baseScale * (1.18 - 0.18 * popFrac)
+        : fl.baseScale;
+      fl.node.setScale(sc, sc, 1);
+
+      const lifeRatio = Math.max(0, Math.min(1, fl.remaining / fl.duration));
+      const fadeAlpha = lifeRatio > 0.55 ? 1 : Math.pow(lifeRatio / 0.55, 1.5);
+      const a = Math.max(0, Math.min(255, Math.round(fadeAlpha * 255)));
       const c = fl.label.color;
       fl.label.color = new Color(c.r, c.g, c.b, a);
       if (fl.remaining <= 0) {
-        fl.node.active=false;
+        fl.node.active = false;
+        fl.node.setScale(1, 1, 1);
         this.textPool.push(fl.node);
       }
     }

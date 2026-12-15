@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "b427a86a-5099-545b-a67b-e2efc123d267",
+  "uuid": "2d53b5b8-001a-49c2-ab38-e537463da538",
   "files": [
     ".json",
     ".png"
@@ -20,17 +20,17 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "b427a86a-5099-545b-a67b-e2efc123d267",
+        "imageUuidOrDatabaseUri": "2d53b5b8-001a-49c2-ab38-e537463da538",
         "visible": false
       },
       "ver": "1.0.22",
       "imported": true,
-      "uuid": "b427a86a-5099-545b-a67b-e2efc123d267@6c48a",
+      "uuid": "2d53b5b8-001a-49c2-ab38-e537463da538@6c48a",
       "files": [
         ".json"
       ],
       "subMetas": {},
-      "displayName": "matrix-dark-base"
+      "displayName": "barracks-chatgpt"
     },
     "f9941": {
       "importer": "sprite-frame",
@@ -40,12 +40,12 @@
         "trimType": "auto",
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": 4,
-        "offsetY": -49.5,
-        "trimX": 53,
-        "trimY": 131,
-        "width": 222,
-        "height": 221,
+        "offsetX": 0,
+        "offsetY": -9,
+        "trimX": 59,
+        "trimY": 49,
+        "width": 202,
+        "height": 304,
         "rawWidth": 320,
         "rawHeight": 384,
         "borderTop": 0,
@@ -58,21 +58,21 @@
         "pivotY": 0.5,
         "meshType": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "b427a86a-5099-545b-a67b-e2efc123d267@6c48a",
+        "imageUuidOrDatabaseUri": "2d53b5b8-001a-49c2-ab38-e537463da538@6c48a",
         "atlasUuid": "",
         "vertices": {
           "rawPosition": [
-            -111,
-            -110.5,
+            -101,
+            -152,
             0,
-            111,
-            -110.5,
+            101,
+            -152,
             0,
-            -111,
-            110.5,
+            -101,
+            152,
             0,
-            111,
-            110.5,
+            101,
+            152,
             0
           ],
           "indexes": [
@@ -84,52 +84,52 @@
             3
           ],
           "uv": [
-            53,
-            253,
-            275,
-            253,
-            53,
-            32,
-            275,
-            32
+            59,
+            335,
+            261,
+            335,
+            59,
+            31,
+            261,
+            31
           ],
           "nuv": [
-            0.165625,
-            0.08333333333333333,
-            0.859375,
-            0.08333333333333333,
-            0.165625,
-            0.6588541666666666,
-            0.859375,
-            0.6588541666666666
+            0.184375,
+            0.08072916666666667,
+            0.815625,
+            0.08072916666666667,
+            0.184375,
+            0.8723958333333334,
+            0.815625,
+            0.8723958333333334
           ],
           "minPos": [
-            -111,
-            -110.5,
+            -101,
+            -152,
             0
           ],
           "maxPos": [
-            111,
-            110.5,
+            101,
+            152,
             0
           ]
         }
       },
       "ver": "1.0.12",
       "imported": true,
-      "uuid": "b427a86a-5099-545b-a67b-e2efc123d267@f9941",
+      "uuid": "2d53b5b8-001a-49c2-ab38-e537463da538@f9941",
       "files": [
         ".json"
       ],
       "subMetas": {},
-      "displayName": "matrix-dark-base"
+      "displayName": "barracks-chatgpt"
     }
   },
   "userData": {
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "b427a86a-5099-545b-a67b-e2efc123d267@6c48a",
+    "redirect": "2d53b5b8-001a-49c2-ab38-e537463da538@6c48a",
     "compressSettings": {}
   }
 }

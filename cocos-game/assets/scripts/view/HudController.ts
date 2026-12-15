@@ -15,7 +15,7 @@ import {
   LevelConfig,
   Point2D,
 } from '../config/GameTypes';
-import {skin,counters,achievements,claim,dailyLevel,dailyRules,today,roles,workshop,family,familyCount,familyBonus,familyEffects,researchStatus,research,branches,soldiers,population,cards,grades,profile,scenario,unlocked,wars,difficulties} from '../core/Campaign';
+import {skin,counters,achievements,claim,dailyLevel,dailyRules,today,roles,workshop,family,familyCount,familyBonus,familyEffects,researchStatus,research,branches,soldiers,cards,grades,profile,scenario,unlocked,wars,difficulties} from '../core/Campaign';
 import { GameState } from '../core/GameState';
 import { DouyinPlatform } from '../platform/DouyinPlatform';
 import { AmbientLifeLayer } from './AmbientLifeLayer';
@@ -55,6 +55,10 @@ export class HudController {
   private readonly topSafeOffset: number;
 
   private topInfoLabel!: Label;
+  private topHpCapsuleGfx!: Graphics;
+  private topHeartNode!: Node;
+  private lastHudBaseHp = -1;
+  private heartShakeTimer = 0;
   private topHpLabel!: Label;
   private topGoldLabel!: Label;
   private topWaveLabel!: Label;
@@ -77,6 +81,7 @@ export class HudController {
   private modeBanner!: ButtonParts;
 
   private cmdAvatarSprite!: Sprite;
+  private cmdLvLabel!: Label;
   private cmdTitleLabel!: Label;
   private cmdBarGfx!: Graphics;
   private cmdHpLabel!: Label;
@@ -129,6 +134,7 @@ export class HudController {
     lastGold: number;
   } | null = null;
   private modalRoot: Node;
+  private resultStarAnims: { node: Node; delay: number; elapsed: number; vibrated: boolean }[] = [];
   private activeModalKind:
     | 'none'
     | 'menu'
@@ -298,51 +304,81 @@ export class HudController {
     this.drawRoundedPanel(g, 704, barH, new Color(16, 22, 34, 228), new Color(75, 115, 175, 200));
     this.root.addChild(bar);
 
-    // Row 1 (y = +20): Crisp icon + large number pills for HP, Gold, Wave
+    // Row 1 (y = +20): Unified dark translucent rounded capsules for HP, Gold, Wave
     const rowY = 20;
-    const statIcons = createUINode('TopStatIcons', 360, 32);
-    statIcons.setPosition(-175, rowY, 0);
-    const sg = statIcons.addComponent(Graphics);
-    // Red Heart (rel x = -146 => world bar x = -321)
-    sg.fillColor = new Color(240, 62, 76, 255);
-    sg.circle(-150, 3, 5.2);
-    sg.circle(-142, 3, 5.2);
-    sg.moveTo(-155, 1);
-    sg.lineTo(-146, -9);
-    sg.lineTo(-137, 1);
-    sg.close();
-    sg.fill();
-    // Gold Coin (rel x = -36 => bar x = -211)
-    sg.fillColor = new Color(245, 186, 44, 255);
-    sg.circle(-36, 0, 8.5);
-    sg.fill();
-    sg.lineWidth = 1.6;
-    sg.strokeColor = hexToColor('#FFF3B0');
-    sg.circle(-36, 0, 6);
-    sg.stroke();
-    // Wave Skull / Pennant emblem (rel x = +72 => bar x = -103)
-    sg.fillColor = new Color(224, 92, 74, 255);
-    sg.circle(72, 2, 7);
-    sg.fill();
-    sg.fillRect(67.5, -7, 9, 5);
-    sg.fillColor = new Color(22, 16, 14, 240);
-    sg.circle(69.5, 2, 1.8);
-    sg.circle(74.5, 2, 1.8);
-    sg.fill();
-    bar.addChild(statIcons);
+    const drawTopCapsule = (g: Graphics, w: number, h: number, strokeCol: Color, lineW = 1.2) => {
+      g.clear();
+      g.fillColor = new Color(14, 16, 22, 188);
+      g.roundRect(-w * 0.5, -h * 0.5, w, h, h * 0.5);
+      g.fill();
+      g.lineWidth = lineW;
+      g.strokeColor = strokeCol;
+      g.roundRect(-w * 0.5, -h * 0.5, w, h, h * 0.5);
+      g.stroke();
+    };
+    const defaultCapStroke = new Color(190, 160, 108, 120);
+
+    // 1) Base HP capsule (w=110, center x=-281)
+    const hpCap = createUINode('TopHpCapsule', 110, 30);
+    hpCap.setPosition(-281, rowY, 0);
+    this.topHpCapsuleGfx = hpCap.addComponent(Graphics);
+    drawTopCapsule(this.topHpCapsuleGfx, 110, 30, defaultCapStroke);
+    bar.addChild(hpCap);
+
+    this.topHeartNode = createUINode('TopHeartIcon', 24, 24);
+    this.topHeartNode.setPosition(-35, 0, 0);
+    const hg = this.topHeartNode.addComponent(Graphics);
+    hg.fillColor = new Color(242, 64, 78, 255);
+    hg.circle(-4, 2.5, 4.8);
+    hg.circle(4, 2.5, 4.8);
+    hg.moveTo(-8.8, 0.5);
+    hg.lineTo(0, -8.5);
+    hg.lineTo(8.8, 0.5);
+    hg.close();
+    hg.fill();
+    hpCap.addChild(this.topHeartNode);
 
     this.topInfoLabel = this.createLabel(bar, 'TopInfo', -160, rowY, 20, 20, 12, false);
     this.topInfoLabel.node.active = false;
-    this.topHpLabel = this.createLabel(bar, 'TopHp', -276, rowY, 74, 30, 20, true);
-    this.topHpLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
-    this.topHpLabel.color = new Color(255, 162, 170, 255);
+    this.topHpLabel = this.createLabel(hpCap, 'TopHp', 12, 0, 74, 28, 18, true);
+    this.topHpLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
+    this.topHpLabel.color = new Color(255, 174, 182, 255);
 
-    this.topGoldLabel = this.createLabel(bar, 'TopGold', -164, rowY, 76, 30, 20, true);
-    this.topGoldLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
+    // 2) Gold capsule (w=106, center x=-165)
+    const goldCap = createUINode('TopGoldCapsule', 106, 30);
+    goldCap.setPosition(-165, rowY, 0);
+    const goldCapGfx = goldCap.addComponent(Graphics);
+    drawTopCapsule(goldCapGfx, 106, 30, defaultCapStroke);
+    goldCapGfx.fillColor = new Color(245, 186, 44, 255);
+    goldCapGfx.circle(-33, 0, 8);
+    goldCapGfx.fill();
+    goldCapGfx.lineWidth = 1.5;
+    goldCapGfx.strokeColor = hexToColor('#FFF3B0');
+    goldCapGfx.circle(-33, 0, 5.5);
+    goldCapGfx.stroke();
+    bar.addChild(goldCap);
+
+    this.topGoldLabel = this.createLabel(goldCap, 'TopGold', 12, 0, 68, 28, 18, true);
+    this.topGoldLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
     this.topGoldLabel.color = hexToColor('#FFE066');
 
-    this.topWaveLabel = this.createLabel(bar, 'TopWave', -50, rowY, 84, 30, 20, true);
-    this.topWaveLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
+    // 3) Wave capsule (w=124, center x=-42)
+    const waveCap = createUINode('TopWaveCapsule', 124, 30);
+    waveCap.setPosition(-42, rowY, 0);
+    const waveCapGfx = waveCap.addComponent(Graphics);
+    drawTopCapsule(waveCapGfx, 124, 30, defaultCapStroke);
+    waveCapGfx.fillColor = new Color(224, 92, 74, 255);
+    waveCapGfx.circle(-42, 1.8, 6.5);
+    waveCapGfx.fill();
+    waveCapGfx.fillRect(-46.2, -6.5, 8.4, 4.5);
+    waveCapGfx.fillColor = new Color(22, 16, 14, 240);
+    waveCapGfx.circle(-44.3, 1.8, 1.6);
+    waveCapGfx.circle(-39.7, 1.8, 1.6);
+    waveCapGfx.fill();
+    bar.addChild(waveCap);
+
+    this.topWaveLabel = this.createLabel(waveCap, 'TopWave', 12, 0, 86, 28, 16, true);
+    this.topWaveLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
     this.topWaveLabel.color = hexToColor('#F4ECDC');
 
     // Row 2 (y = -20): Highlighted next-wave pill
@@ -892,31 +928,65 @@ export class HudController {
     });
     deck.addChild(cmdCard);
 
-    const avatarNode = createUINode('CmdAvatar', 58, 70);
-    avatarNode.setPosition(-72, 2, 0);
+    const avatarFrame = createUINode('CmdAvatarFrame', 64, 76);
+    avatarFrame.setPosition(-68, 4, 0);
+    const afg = avatarFrame.addComponent(Graphics);
+    afg.fillColor = new Color(14, 18, 28, 238);
+    afg.roundRect(-32, -38, 64, 76, 10);
+    afg.fill();
+    afg.lineWidth = 1.4;
+    afg.strokeColor = new Color(148, 176, 218, 165);
+    afg.roundRect(-32, -38, 64, 76, 10);
+    afg.stroke();
+    cmdCard.addChild(avatarFrame);
+
+    const avatarNode = createUINode('CmdAvatar', 54, 62);
+    avatarNode.setPosition(-68, 8, 0);
     this.cmdAvatarSprite = avatarNode.addComponent(Sprite);
     this.cmdAvatarSprite.sizeMode = Sprite.SizeMode.CUSTOM;
     cmdCard.addChild(avatarNode);
 
-    this.cmdTitleLabel = this.createLabel(cmdCard, 'CmdTitle', 32, 40, 132, 24, 14, true);
-    this.cmdTitleLabel.string = 'Lv.1 大统领';
-
-    const barNode = createUINode('CmdBars', 124, 56);
-    barNode.setPosition(32, -2, 0);
+    const barNode = createUINode('CmdBars', 216, 118);
+    barNode.setPosition(0, 0, 0);
     this.cmdBarGfx = barNode.addComponent(Graphics);
     cmdCard.addChild(barNode);
 
-    this.cmdHpLabel = this.createLabel(cmdCard, 'CmdHp', 32, 18, 130, 18, 11, false);
-    this.cmdHpLabel.color = new Color(165, 245, 185, 255);
-    this.cmdHpLabel.string = '血 --/--';
+    const lvBadge = createUINode('CmdLvBadge', 34, 15);
+    lvBadge.setPosition(-49, -20, 0);
+    const lbg = lvBadge.addComponent(Graphics);
+    lbg.fillColor = new Color(18, 16, 14, 240);
+    lbg.roundRect(-17, -7.5, 34, 15, 5);
+    lbg.fill();
+    lbg.lineWidth = 1.1;
+    lbg.strokeColor = new Color(238, 194, 86, 225);
+    lbg.roundRect(-17, -7.5, 34, 15, 5);
+    lbg.stroke();
+    cmdCard.addChild(lvBadge);
 
-    this.cmdMpLabel = this.createLabel(cmdCard, 'CmdMp', 32, -8, 130, 18, 11, false);
-    this.cmdMpLabel.color = new Color(155, 210, 255, 255);
-    this.cmdMpLabel.string = '蓝 --/--';
+    this.cmdLvLabel = this.createLabel(lvBadge, 'CmdLv', 0, 0, 32, 14, 10, true);
+    this.cmdLvLabel.color = hexToColor('#FFE680');
+    this.cmdLvLabel.string = 'Lv.1';
 
-    this.cmdStatsHintLabel = this.createLabel(cmdCard, 'CmdHint', 32, -41, 132, 20, 11, false);
-    this.cmdStatsHintLabel.string = '属性 | 点地移动';
-    this.cmdStatsHintLabel.color = new Color(185, 215, 245, 255);
+    this.cmdTitleLabel = this.createLabel(cmdCard, 'CmdTitle', 34, 34, 124, 22, 14, true);
+    this.cmdTitleLabel.string = '大统领';
+
+    this.cmdHpLabel = this.createLabel(cmdCard, 'CmdHp', 34, 13, 120, 16, 11, true);
+    this.cmdHpLabel.color = Color.WHITE;
+    this.cmdHpLabel.enableOutline = true;
+    this.cmdHpLabel.outlineWidth = 1.4;
+    this.cmdHpLabel.outlineColor = new Color(10, 18, 14, 235);
+    this.cmdHpLabel.string = '-- / --';
+
+    this.cmdMpLabel = this.createLabel(cmdCard, 'CmdMp', 34, -7, 120, 16, 11, true);
+    this.cmdMpLabel.color = Color.WHITE;
+    this.cmdMpLabel.enableOutline = true;
+    this.cmdMpLabel.outlineWidth = 1.4;
+    this.cmdMpLabel.outlineColor = new Color(10, 16, 26, 235);
+    this.cmdMpLabel.string = '-- / --';
+
+    this.cmdStatsHintLabel = this.createLabel(cmdCard, 'CmdHint', 34, -33, 124, 18, 11, false);
+    this.cmdStatsHintLabel.string = '属性 · 点地移动';
+    this.cmdStatsHintLabel.color = new Color(176, 204, 232, 220);
 
     // Center-Left (x = -54, w = 132, h = 118): Commander Active Skill
     this.skillBtn = this.createActionButton(
@@ -1002,12 +1072,18 @@ export class HudController {
     }
     this.syncTechRail(state, inputMode);
     if (!state) {
+      this.lastHudBaseHp = -1;
+      this.heartShakeTimer = 0;
       return;
     }
 
     const swCfg = ConfigStore.superweapons[state.activeSuperweapon];
     const elCfg = ConfigStore.elements[state.activeElement];
 
+    if (this.lastHudBaseHp >= 0 && state.baseHp < this.lastHudBaseHp) {
+      this.heartShakeTimer = 0.42;
+    }
+    this.lastHudBaseHp = state.baseHp;
     this.topHpLabel.string = `${state.baseHp}/${state.baseMaxHp}`;
     const goldState = this.uiFeedback.updateGoldCounter(state.gold, 1 / 30);
     this.topGoldLabel.string = `${goldState.display}`;
@@ -1055,9 +1131,10 @@ export class HudController {
       this.cmdAvatarSprite.spriteFrame = cmdSf;
     }
     const downed = cmd.respawnTimer > 0;
+    this.cmdLvLabel.string = `Lv.${cmd.level}`;
     this.cmdTitleLabel.string = downed
       ? `复活 ${Math.ceil(cmd.respawnTimer)}s`
-      : `Lv.${cmd.level} ${cmdCfg.title}`;
+      : cmdCfg.title;
     this.cmdTitleLabel.color = downed
       ? new Color(255, 130, 130, 255)
       : hexToColor(cmdCfg.colorHex);
@@ -1070,28 +1147,81 @@ export class HudController {
         : 1;
     const bg = this.cmdBarGfx;
     bg.clear();
-    const barW = 120;
-    // HP bar
-    bg.fillColor = new Color(12, 16, 26, 220);
-    bg.fillRect(-barW * 0.5, 4, barW, 5);
-    bg.fillColor = new Color(75, 225, 125, 255);
-    bg.fillRect(-barW * 0.5, 4, barW * hpRatio, 5);
-    // MP bar
-    bg.fillColor = new Color(12, 16, 26, 220);
-    bg.fillRect(-barW * 0.5, -19, barW, 5);
-    bg.fillColor = new Color(75, 165, 255, 255);
-    bg.fillRect(-barW * 0.5, -19, barW * mpRatio, 5);
-    // XP bar
-    bg.fillColor = new Color(12, 16, 26, 220);
-    bg.fillRect(-barW * 0.5, -26, barW, 3.5);
-    bg.fillColor = new Color(255, 210, 75, 255);
-    bg.fillRect(-barW * 0.5, -26, barW * xpRatio, 3.5);
 
-    this.cmdHpLabel.string = `血 ${Math.ceil(cmd.hp)}/${Math.round(cmd.maxHp)}`;
-    this.cmdMpLabel.string =
-      cmd.xpToNext > 0
-        ? `蓝 ${Math.floor(cmd.mp)}/${Math.round(cmd.maxMp)}`
-        : `满级 ${Math.floor(cmd.mp)}蓝`;
+    // 1) 3px yellow XP bar flush along the bottom edge of the avatar frame
+    const xpX = -97;
+    const xpY = -32.5;
+    const xpW = 58;
+    const xpH = 3;
+    bg.fillColor = new Color(12, 16, 24, 235);
+    bg.roundRect(xpX, xpY, xpW, xpH, 1.5);
+    bg.fill();
+    if (xpRatio > 0) {
+      const fillW = xpW * xpRatio;
+      bg.fillColor = new Color(248, 206, 72, 255);
+      bg.roundRect(xpX, xpY, fillW, xpH, Math.min(1.5, fillW * 0.5));
+      bg.fill();
+    }
+
+    // 2) 13px rounded recessed progress bars (HP & MP) with white centered numbers inside
+    const drawEmbeddedBar = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      ratio: number,
+      fillCol: Color,
+      hiCol: Color,
+    ) => {
+      const r = h * 0.5;
+      // Recessed dark groove
+      bg.fillColor = new Color(11, 15, 22, 242);
+      bg.roundRect(x, y, w, h, r);
+      bg.fill();
+      bg.lineWidth = 1;
+      bg.strokeColor = new Color(58, 76, 104, 155);
+      bg.roundRect(x, y, w, h, r);
+      bg.stroke();
+      if (ratio > 0.005) {
+        const fw = Math.max(3, w * ratio);
+        const fr = Math.min(r, fw * 0.5);
+        bg.fillColor = fillCol;
+        bg.roundRect(x, y, fw, h, fr);
+        bg.fill();
+        if (fw > 8) {
+          bg.fillColor = hiCol;
+          bg.roundRect(x + 2, y + h - 3.5, fw - 4, 2, 1);
+          bg.fill();
+        }
+      }
+    };
+
+    const barX = -27;
+    const barW = 122;
+    const barH = 13;
+    // HP bar (center y = +13)
+    drawEmbeddedBar(
+      barX,
+      13 - barH * 0.5,
+      barW,
+      barH,
+      hpRatio,
+      new Color(56, 192, 112, 255),
+      new Color(140, 238, 178, 95),
+    );
+    // MP bar (center y = -7)
+    drawEmbeddedBar(
+      barX,
+      -7 - barH * 0.5,
+      barW,
+      barH,
+      mpRatio,
+      new Color(48, 138, 228, 255),
+      new Color(145, 206, 255, 95),
+    );
+
+    this.cmdHpLabel.string = `${Math.ceil(cmd.hp)} / ${Math.round(cmd.maxHp)}`;
+    this.cmdMpLabel.string = `${Math.floor(cmd.mp)} / ${Math.round(cmd.maxMp)}`;
 
     const cd = cmd.skillCooldownTimer;
     const mpCost = cmdCfg.commanderStats.skillMpCost;
@@ -1337,6 +1467,7 @@ export class HudController {
     this.mapAmbientLife = null;
     this.draftGlowGfx = null;
     this.draftGlowYs = [];
+    this.resultStarAnims = [];
   }
 
   public isModalOpen(): boolean {
@@ -1387,6 +1518,63 @@ export class HudController {
     const stepDt = Math.min(0.05, dt);
     this.draftBubbleAnimTime += stepDt;
     this.uiFeedback?.tick(stepDt, modalOpen);
+
+    if (this.activeModalKind === 'result' && this.resultStarAnims.length > 0) {
+      for (const anim of this.resultStarAnims) {
+        if (!anim.node.isValid) continue;
+        anim.elapsed += stepDt;
+        if (anim.elapsed < anim.delay) {
+          anim.node.setScale(0.001, 0.001, 1);
+          continue;
+        }
+        if (!anim.vibrated) {
+          anim.vibrated = true;
+          DouyinPlatform.vibrateShort('light');
+        }
+        const u = Math.min(1, (anim.elapsed - anim.delay) / 0.26);
+        let sc: number;
+        if (u < 0.6) {
+          sc = 0.001 + (u / 0.6) * 1.319;
+        } else if (u < 0.82) {
+          sc = 1.32 - ((u - 0.6) / 0.22) * 0.39;
+        } else {
+          sc = 0.93 + ((u - 0.82) / 0.18) * 0.07;
+        }
+        anim.node.setScale(sc, sc, 1);
+      }
+    }
+
+    if (this.heartShakeTimer > 0 && this.topHeartNode?.isValid) {
+      this.heartShakeTimer = Math.max(0, this.heartShakeTimer - stepDt);
+      const p = this.heartShakeTimer / 0.42;
+      if (this.heartShakeTimer <= 0) {
+        this.topHeartNode.setScale(1, 1, 1);
+        this.topHeartNode.setPosition(-35, 0, 0);
+        const cg = this.topHpCapsuleGfx;
+        cg.clear();
+        cg.fillColor = new Color(14, 16, 22, 188);
+        cg.roundRect(-55, -15, 110, 30, 15);
+        cg.fill();
+        cg.lineWidth = 1.2;
+        cg.strokeColor = new Color(190, 160, 108, 120);
+        cg.roundRect(-55, -15, 110, 30, 15);
+        cg.stroke();
+      } else {
+        const sc = 1 + 0.42 * Math.sin(p * Math.PI) * (0.65 + 0.35 * p);
+        const jx = Math.sin(p * Math.PI * 7) * 4.5 * p;
+        this.topHeartNode.setScale(sc, sc, 1);
+        this.topHeartNode.setPosition(-35 + jx, 0, 0);
+        const cg = this.topHpCapsuleGfx;
+        cg.clear();
+        cg.fillColor = new Color(56, 16, 20, Math.round(188 + 40 * p));
+        cg.roundRect(-55, -15, 110, 30, 15);
+        cg.fill();
+        cg.lineWidth = 1.8;
+        cg.strokeColor = new Color(255, 86, 94, Math.round(155 + 100 * p));
+        cg.roundRect(-55, -15, 110, 30, 15);
+        cg.stroke();
+      }
+    }
 
     if (this.comboTimer > 0) {
       this.comboTimer = Math.max(0, this.comboTimer - stepDt);
@@ -3009,12 +3197,12 @@ export class HudController {
     );
   }
 
-  private buildRadialFrame(anchor: Point2D, ringRadius = 88): { host: Node; cx: number; cy: number } {
+  private buildRadialFrame(anchor: Point2D, ringRadius = 70): { host: Node; cx: number; cy: number } {
     this.radialRoot.destroyAllChildren();
     // Clamp ring center cleanly inside portrait battlefield safe bounds so no medallion clips off screen
-    const cx = Math.max(-232, Math.min(232, anchor.x));
-    const cy = Math.max(-315, Math.min(355 - this.topSafeOffset, anchor.y));
-    const host = createUINode('RadialRing', 320, 320);
+    const cx = Math.max(-248, Math.min(248, anchor.x));
+    const cy = Math.max(-330, Math.min(375 - this.topSafeOffset, anchor.y));
+    const host = createUINode('RadialRing', 260, 260);
     host.setPosition(cx, cy, 0);
     this.radialRoot.addChild(host);
 
@@ -3025,25 +3213,25 @@ export class HudController {
     g.fill();
 
     // Kingdom Rush iconic bronze/wood outer ring with crisp dark comic outline & sunlit highlight
-    g.lineWidth = 13;
+    g.lineWidth = 10.5;
     g.strokeColor = new Color(46, 28, 16, 240);
     g.circle(0, 0, ringRadius);
     g.stroke();
 
-    g.lineWidth = 7.5;
+    g.lineWidth = 6;
     g.strokeColor = new Color(194, 152, 98, 248);
     g.circle(0, 0, ringRadius);
     g.stroke();
 
-    g.lineWidth = 2;
+    g.lineWidth = 1.6;
     g.strokeColor = new Color(248, 222, 160, 210);
-    g.circle(0, 0, ringRadius - 2.5);
+    g.circle(0, 0, ringRadius - 2);
     g.stroke();
 
     // Subtle golden selection halo right around the tower base
-    g.lineWidth = 2.6;
+    g.lineWidth = 2.2;
     g.strokeColor = new Color(255, 228, 108, 215);
-    g.circle(0, 0, 36);
+    g.circle(0, 0, 29);
     g.stroke();
 
     return { host, cx, cy };
@@ -3058,6 +3246,7 @@ export class HudController {
       discColor: Color;
       enabled?: boolean;
       sprite?: SpriteFrame | null;
+      spriteSize?: number;
       vectorIcon?: 'upgrade' | 'max' | 'sell' | 'rally' | 'squad' | 'target' | 'main' | 'back' | 'element';
       elementColor?: Color;
       badgeText: string;
@@ -3071,34 +3260,35 @@ export class HudController {
     const x = Math.cos(rad) * ringRadius;
     const y = Math.sin(rad) * ringRadius;
     const enabled = opts.enabled ?? true;
-    const btn = createUINode(name, 76, 86);
+    const btn = createUINode(name, 60, 70);
     btn.setPosition(x, y, 0);
     host.addChild(btn);
 
     const g = btn.addComponent(Graphics);
     // Drop shadow
     g.fillColor = new Color(18, 12, 8, 125);
-    g.circle(2, -3, 35);
+    g.circle(1.6, -2.4, 27);
     g.fill();
     // Dark comic outline + antique bronze outer rim
     g.fillColor = new Color(48, 28, 16, 250);
-    g.circle(0, 0, 35);
+    g.circle(0, 0, 27);
     g.fill();
     g.fillColor = enabled ? new Color(214, 174, 108, 255) : new Color(118, 112, 106, 235);
-    g.circle(0, 0, 31.5);
+    g.circle(0, 0, 24.2);
     g.fill();
     // Colored inner medallion face
     g.fillColor = enabled ? opts.discColor : new Color(56, 58, 66, 235);
-    g.circle(0, 0, 27);
+    g.circle(0, 0, 20.8);
     g.fill();
     // Soft upper highlight crescent
     g.fillColor = new Color(255, 252, 236, enabled ? 42 : 18);
-    g.ellipse(0, 12, 18, 9);
+    g.ellipse(0, 9, 14, 7);
     g.fill();
 
     if (opts.sprite) {
-      const spNode = createUINode('Icon', 44, 44);
-      spNode.setPosition(0, 2, 0);
+      const sz = opts.spriteSize ?? 35;
+      const spNode = createUINode('Icon', sz, sz);
+      spNode.setPosition(0, 1.5, 0);
       const sp = spNode.addComponent(Sprite);
       sp.sizeMode = Sprite.SizeMode.CUSTOM;
       sp.spriteFrame = opts.sprite;
@@ -3106,6 +3296,7 @@ export class HudController {
       btn.addChild(spNode);
     } else if (opts.vectorIcon) {
       const ig = createUINode('VecIcon', 54, 54).addComponent(Graphics);
+      ig.node.setScale(0.78, 0.78, 1);
       btn.addChild(ig.node);
       const ink = new Color(42, 26, 14, 245);
       switch (opts.vectorIcon) {
@@ -3278,29 +3469,29 @@ export class HudController {
 
     // Optional tiny short label above icon (e.g. "兵营")
     if (opts.subTag) {
-      const tag = this.createLabel(btn, 'Sub', 0, 29, 70, 20, 13, true);
+      const tag = this.createLabel(btn, 'Sub', 0, 22, 60, 18, 11, true);
       tag.string = opts.subTag;
       tag.color = new Color(255, 246, 218, 255);
     }
 
     // Compact dark-bronze bottom price / action pill
-    const pillW = Math.max(54, Math.min(72, opts.badgeText.length * 10 + (opts.badgeCoin ? 24 : 14)));
-    const pillG = createUINode('Pill', pillW, 22).addComponent(Graphics);
-    pillG.node.setPosition(0, -29, 0);
+    const pillW = Math.max(46, Math.min(62, opts.badgeText.length * 9 + (opts.badgeCoin ? 20 : 12)));
+    const pillG = createUINode('Pill', pillW, 19).addComponent(Graphics);
+    pillG.node.setPosition(0, -23, 0);
     pillG.fillColor = opts.badgeColor ?? new Color(56, 36, 22, 248);
     pillG.strokeColor = new Color(216, 174, 102, 235);
-    pillG.lineWidth = 1.8;
-    pillG.roundRect(-pillW / 2, -11, pillW, 22, 8);
+    pillG.lineWidth = 1.5;
+    pillG.roundRect(-pillW / 2, -9.5, pillW, 19, 7);
     pillG.fill();
     pillG.stroke();
     if (opts.badgeCoin) {
       pillG.fillColor = new Color(255, 212, 68, 255);
-      pillG.circle(-pillW / 2 + 10, 0, 5.2);
+      pillG.circle(-pillW / 2 + 8.5, 0, 4.2);
       pillG.fill();
     }
     btn.addChild(pillG.node);
 
-    const lbl = this.createLabel(pillG.node, 'Lbl', opts.badgeCoin ? 6 : 0, 0, pillW - 6, 20, 13, true);
+    const lbl = this.createLabel(pillG.node, 'Lbl', opts.badgeCoin ? 5 : 0, 0, pillW - 6, 18, 11, true);
     lbl.string = opts.badgeText;
     lbl.color = enabled ? new Color(255, 236, 148, 255) : new Color(220, 128, 122, 235);
 
@@ -3312,46 +3503,77 @@ export class HudController {
   }
 
   private createParchmentNote(
-    host: Node,
-    cx: number,
     title: string,
     line1: string,
     line2?: string,
   ): void {
-    // Compact Kingdom Rush parchment card beside the top of the ring (auto-flips left/right)
-    const placeLeft = cx > 85;
-    const w = 152;
-    const h = line2 ? 72 : 54;
+    // Dock compact dark-bronze info bar directly above BottomDeck so it never blocks tower pads or roads
+    const w = 688;
+    const h = 50;
     const note = createUINode('ParchmentNote', w, h);
-    note.setPosition(placeLeft ? -128 : 128, 62, 0);
-    host.addChild(note);
+    note.setPosition(0, -459, 0);
+    this.radialRoot.addChild(note);
 
     const g = note.addComponent(Graphics);
-    g.fillColor = new Color(24, 16, 10, 110);
-    g.roundRect(-w / 2 + 3, -h / 2 - 3, w, h, 8);
+    // Drop shadow
+    g.fillColor = new Color(18, 12, 8, 125);
+    g.roundRect(-w / 2 + 2, -h / 2 - 3, w, h, 12);
     g.fill();
-    g.fillColor = new Color(246, 234, 204, 246);
-    g.strokeColor = new Color(78, 52, 28, 248);
-    g.lineWidth = 2.6;
-    g.roundRect(-w / 2, -h / 2, w, h, 8);
+    // Dark comic outline
+    g.fillColor = new Color(48, 28, 16, 250);
+    g.roundRect(-w / 2, -h / 2, w, h, 12);
     g.fill();
+    // Antique bronze rim
+    g.fillColor = new Color(194, 152, 98, 248);
+    g.roundRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 10);
+    g.fill();
+    // Dark warm inner face + subtle sunlit highlight
+    g.fillColor = new Color(36, 24, 16, 246);
+    g.roundRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 8);
+    g.fill();
+    g.strokeColor = new Color(248, 222, 160, 150);
+    g.lineWidth = 1.2;
+    g.roundRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 8);
     g.stroke();
 
-    const tl = this.createLabel(note, 'NT', 0, line2 ? 20 : 12, w - 14, 22, 15, true);
-    tl.string = title;
-    tl.color = new Color(62, 36, 18, 255);
-    tl.enableOutline = false;
-
-    const l1 = this.createLabel(note, 'N1', 0, line2 ? 0 : -11, w - 14, 20, 13, false);
-    l1.string = line1;
-    l1.color = new Color(92, 62, 34, 255);
-    l1.enableOutline = false;
-
     if (line2) {
-      const l2 = this.createLabel(note, 'N2', 0, -20, w - 14, 20, 13, true);
+      g.strokeColor = new Color(194, 152, 98, 120);
+      g.lineWidth = 1.4;
+      g.moveTo(-90, -14);
+      g.lineTo(-90, 14);
+      g.stroke();
+
+      const tl = this.createLabel(note, 'NT', -215, 0, 236, 34, 16, true);
+      tl.string = title;
+      tl.color = hexToColor('#FFE699');
+      tl.enableOutline = true;
+      tl.outlineColor = new Color(28, 14, 6, 255);
+      tl.outlineWidth = 2;
+      tl.horizontalAlign = Label.HorizontalAlign.LEFT;
+
+      const l1 = this.createLabel(note, 'N1', 122, 10, 420, 20, 13, false);
+      l1.string = line1;
+      l1.color = new Color(240, 224, 190, 255);
+      l1.enableOutline = false;
+      l1.horizontalAlign = Label.HorizontalAlign.RIGHT;
+
+      const l2 = this.createLabel(note, 'N2', 122, -10, 420, 20, 13, true);
       l2.string = line2;
-      l2.color = new Color(36, 118, 56, 255);
+      l2.color = new Color(132, 232, 150, 255);
       l2.enableOutline = false;
+      l2.horizontalAlign = Label.HorizontalAlign.RIGHT;
+    } else {
+      const tl = this.createLabel(note, 'NT', 0, 10, 640, 22, 16, true);
+      tl.string = title;
+      tl.color = hexToColor('#FFE699');
+      tl.enableOutline = true;
+      tl.outlineColor = new Color(28, 14, 6, 255);
+      tl.outlineWidth = 2;
+
+      const l1 = this.createLabel(note, 'N1', 0, -10, 640, 20, 13, false);
+      l1.string = line1;
+      l1.color = new Color(240, 224, 190, 255);
+      l1.enableOutline = false;
     }
 
     note.on(Node.EventType.TOUCH_END, (ev: { propagationStopped?: boolean }) => {
@@ -3362,7 +3584,7 @@ export class HudController {
   public showSlotBuildModal(state: GameState, slotId: string, anchor?: Point2D): void {
     const pos = anchor ?? this.radialState?.anchor ?? { x: 0, y: 0 };
     this.radialState = { kind: 'build', slotId, anchor: pos, lastGold: state.gold };
-    const { host } = this.buildRadialFrame(pos, 86);
+    const { host } = this.buildRadialFrame(pos, 68);
 
     const angles = [135, 45, -135, -45];
     const shortNames: Record<FacilityType, string> = {
@@ -3383,7 +3605,7 @@ export class HudController {
       const canBuild = check.ok;
       const cost = state.price(fac);
       const facSf = this.assets.art.get('troops-' + (12 + idx)) ?? null;
-      this.createRingMedallion(host, `Build_${fac}`, angles[idx], 86, {
+      this.createRingMedallion(host, `Build_${fac}`, angles[idx], 68, {
         discColor: discColors[fac],
         enabled: canBuild,
         sprite: facSf,
@@ -3404,9 +3626,9 @@ export class HudController {
   private showMatrixElementRadial(state: GameState, slotId: string, anchor: Point2D): void {
     if (!state.run) return;
     this.radialState = { kind: 'matrix', slotId, anchor, lastGold: state.gold };
-    const { host, cx } = this.buildRadialFrame(anchor, 86);
+    const { host } = this.buildRadialFrame(anchor, 68);
     const start = Math.floor(state.run.roll(state.run.next, Number(slotId.slice(1)) + 31) * 5);
-    const angles = [135, 90, 45];
+    const angles = [140, 90, 40];
     const shortEl: Record<string, string> = {
       fire: '烈焰',
       ice: '极寒',
@@ -3417,8 +3639,10 @@ export class HudController {
     for (let k = 0; k < 3; k++) {
       const el = ConfigStore.elementTypes[(start + k) % 5];
       const cfg = ConfigStore.elements[el];
-      this.createRingMedallion(host, `El_${el}`, angles[k], 86, {
+      this.createRingMedallion(host, `El_${el}`, angles[k], 68, {
         discColor: new Color(46, 52, 74, 255),
+        sprite: this.assets.art.get('element-' + el) ?? null,
+        spriteSize: 40,
         vectorIcon: 'element',
         elementColor: hexToColor(cfg.colorHex),
         badgeText: shortEl[el] ?? cfg.name,
@@ -3431,29 +3655,30 @@ export class HudController {
         },
       });
     }
-    this.createRingMedallion(host, 'BackBuild', -90, 86, {
+    this.createRingMedallion(host, 'BackBuild', -90, 68, {
       discColor: new Color(76, 56, 48, 255),
       vectorIcon: 'back',
       badgeText: '返回',
       onClick: () => this.showSlotBuildModal(state, slotId, anchor),
     });
-    this.createParchmentNote(host, cx, '选择矩阵元素', '三选一 · 无暂停');
+    this.createParchmentNote('选择矩阵元素', '三选一 · 无暂停');
   }
 
   public showBarracksPickerModal(state: GameState, slotId: string, anchor?: Point2D): void {
     const pos = anchor ?? this.radialState?.anchor ?? { x: 0, y: 0 };
     this.radialState = { kind: 'barracks', slotId, anchor: pos, lastGold: state.gold };
-    const { host, cx } = this.buildRadialFrame(pos, 90);
+    const { host } = this.buildRadialFrame(pos, 72);
     const available = state.getAvailableBarracksHeroes();
 
     if (!available.length) {
-      this.createRingMedallion(host, 'PlainBarracks', 90, 90, {
+      this.createRingMedallion(host, 'PlainBarracks', 90, 72, {
         discColor: new Color(48, 102, 70, 255),
         vectorIcon: 'squad',
         badgeText: '无英雄营',
         onClick: () => {
           this.closeRadial();
-          if (state.buildTower(slotId, 'barracks')) this.formation(state, slotId);
+          state.buildTower(slotId, 'barracks');
+          this.cb.onCancelMode();
         },
       });
     } else {
@@ -3461,7 +3686,7 @@ export class HudController {
       available.forEach((hid, idx) => {
         const cfg = ConfigStore.getHero(hid);
         const sf = this.assets.heroSprites.get(cfg.sprites.idle) ?? null;
-        this.createRingMedallion(host, `Hero_${hid}`, heroAngles[idx] ?? 90, 90, {
+        this.createRingMedallion(host, `Hero_${hid}`, heroAngles[idx] ?? 90, 72, {
           discColor: new Color(34, 52, 82, 255),
           sprite: sf,
           badgeText: cfg.title.slice(0, 4),
@@ -3473,36 +3698,13 @@ export class HudController {
       });
     }
 
-    this.createRingMedallion(host, 'BackBuild', -90, 90, {
+    this.createRingMedallion(host, 'BackBuild', -90, 72, {
       discColor: new Color(76, 56, 48, 255),
       vectorIcon: 'back',
       badgeText: '返回',
       onClick: () => this.showSlotBuildModal(state, slotId, pos),
     });
-    this.createParchmentNote(host, cx, '选择驻守英雄', `费用 ${state.price('barracks')}G`);
-  }
-
-  public formation(state:GameState,slotId:string,group=0){
-    const t=state.getTowerAtSlot(slotId)!;
-    this.clearModal();this.activeModalKind='tower';
-    const p=this.createModalBackdrop(650,1100,'自由编队 · '+slotId);
-    const team=t.squad!;
-    const used=team.reduce((n,m)=>n+population[m.role],0);
-    this.createLabel(p,'Pop',0,442,600,48,19,true).string='全营人口 '+used+'/'+state.capacity(t)+'  ·  选择兵种后自动出营，阵亡自动补充';
-    for(let j=0;j<2;j++)this.button(p,j?143:-143,375,270,(group===j?'◆ ':'')+(j?'第二队 · 三级':'第一队'),()=>this.formation(state,slotId,j),j===0||t.level>=3);
-    soldiers.forEach((name,i)=>{
-      const x=i%2?151:-151,y=275-92*Math.floor(i/2);
-      const n=team.filter(m=>m.role===i&&m.group===group).length;
-      const change=(remove:boolean)=>{state.recruit(t,i,group,remove);this.formation(state,slotId,group);};
-      this.button(p,x-104,y,52,'－',()=>change(true),n>0);
-      this.framed(p,'troops-'+i,x-45,y,56);
-      this.createLabel(p,'Job',x+32,y,86,68,16,true).string=name+' ×'+n+'\n'+population[i]+'人口';
-      this.button(p,x+104,y,52,'＋',()=>change(false),used+population[i]<=state.capacity(t));
-    });
-    this.button(p,0,-293,525,'设置第'+(group+1)+'队驻守区域',()=>{this.clearModal();this.cb.aim({type:'rally',slotId,group});});
-    this.button(p,-142,-380,255,'召回本队',()=>{state.setRally(slotId,t.x,t.y,group);this.clearModal();});
-    this.button(p,142,-380,255,'返回环形菜单',()=>{this.clearModal();this.showTowerActionModal(state,slotId);});
-    this.button(p,0,-464,325,'完成编队',()=>this.clearModal());
+    this.createParchmentNote('选择驻守英雄', `费用 ${state.price('barracks')}G · 英雄自带专属士兵`);
   }
 
   public showTowerActionModal(state: GameState, slotId: string, anchor?: Point2D): void {
@@ -3513,7 +3715,7 @@ export class HudController {
     }
     const pos = anchor ?? this.radialState?.anchor ?? { x: 0, y: 0 };
     this.radialState = { kind: 'tower', slotId, anchor: pos, lastGold: state.gold };
-    const { host, cx } = this.buildRadialFrame(pos, 88);
+    const { host } = this.buildRadialFrame(pos, 70);
 
     const maxLv = state.run ? 3 : 5;
     const isMax = tower.level >= maxLv;
@@ -3521,7 +3723,7 @@ export class HudController {
     const canUp = !isMax && state.gold >= upCost;
 
     // TOP (90°): Upgrade (iconic green arrow + gold price pill) or MAX crown
-    this.createRingMedallion(host, 'UpgradeRing', 90, 88, {
+    this.createRingMedallion(host, 'UpgradeRing', 90, 70, {
       discColor: isMax ? new Color(118, 86, 36, 255) : new Color(46, 108, 62, 255),
       enabled: isMax ? false : canUp,
       vectorIcon: isMax ? 'max' : 'upgrade',
@@ -3534,11 +3736,11 @@ export class HudController {
       },
     });
 
-    // BOTTOM-RIGHT (-45°): Sell (stacked gold coins + refund pill)
+    // BOTTOM (-90°): Sell (6 o'clock placement prevents accidental misclicks)
     const refund = Math.round(
       tower.totalSpent * (state.run?.has(8) ? 0.9 : state.balance.economy.sellRefundRatio),
     );
-    this.createRingMedallion(host, 'SellRing', -45, 88, {
+    this.createRingMedallion(host, 'SellRing', -90, 70, {
       discColor: new Color(128, 48, 44, 255),
       vectorIcon: 'sell',
       badgeText: `+${refund}`,
@@ -3548,12 +3750,23 @@ export class HudController {
       },
     });
 
-    // RIGHT (0°): Target Priority (1-tap live cycle, available on all Prism towers since any tower can fire dynamically)
-    if (tower.facility !== 'superweapon') {
+    if (tower.guard) {
+      // LEFT (180°): Rally flag (barracks) — built-in hero soldiers deploy automatically
+      this.createRingMedallion(host, 'RallyRing', 180, 70, {
+        discColor: new Color(36, 98, 118, 255),
+        vectorIcon: 'rally',
+        badgeText: '插旗',
+        onClick: () => {
+          this.closeRadial();
+          this.cb.aim({ type: 'rally', slotId });
+        },
+      });
+    } else if (tower.facility !== 'superweapon') {
+      // RIGHT (0°): Target Priority (1-tap live cycle for prism / matrix)
       const modes = ['auto', 'front', 'heavy', 'support'] as const;
       const shortLabels = ['自动', '最前', '高血', '萨满'];
-      const index = modes.indexOf(tower.priority ?? 'auto');
-      this.createRingMedallion(host, 'TargetRing', 0, 88, {
+      const index = Math.max(0, modes.indexOf(tower.priority ?? 'auto'));
+      this.createRingMedallion(host, 'TargetRing', 0, 70, {
         discColor: new Color(42, 78, 128, 255),
         vectorIcon: 'target',
         badgeText: shortLabels[index],
@@ -3564,37 +3777,21 @@ export class HudController {
       });
     }
 
-    // LEFT (180°): Rally flag (barracks)
-    if (tower.guard) {
-      this.createRingMedallion(host, 'RallyRing', 180, 88, {
-        discColor: new Color(36, 98, 118, 255),
-        vectorIcon: 'rally',
-        badgeText: '插旗',
-        onClick: () => {
-          this.closeRadial();
-          this.cb.aim({ type: 'rally', slotId });
-        },
-      });
-      // BOTTOM-LEFT (-135°): Barracks Squad Formation
-      if (tower.squad) {
-        this.createRingMedallion(host, 'SquadRing', -135, 88, {
-          discColor: new Color(46, 102, 86, 255),
-          vectorIcon: 'squad',
-          badgeText: '编队',
-          onClick: () => {
-            this.closeRadial();
-            this.formation(state, slotId);
-          },
-        });
-      }
-    }
-
-    // Compact Kingdom Rush parchment card (2-3 ultra-short scannable lines, zero text walls!)
+    // Compact bottom-docked tower info bar
     const stat = state.towerStats(tower);
     const next = state.towerStats(tower, Math.min(maxLv, tower.level + 1));
+    const nextCap = state.capacity({ ...tower, level: Math.min(maxLv, tower.level + 1) });
+    const formatSquad = (squad?: typeof tower.squad): string => {
+      if (!squad?.length) return '无';
+      const counts = new Map<number, number>();
+      for (const m of squad) counts.set(m.role, (counts.get(m.role) ?? 0) + 1);
+      return Array.from(counts.entries())
+        .map(([role, count]) => `${soldiers[role]}×${count}`)
+        .join('·');
+    };
     let title = `${ConfigStore.facilities[tower.facility].name} Lv.${tower.level}`;
-    let line1 = `程 ${Math.round(stat.range)}`;
-    let line2 = isMax ? '已满级' : `升级 → 程${Math.round(next.range)}`;
+    let line1 = `射程 ${Math.round(stat.range)}`;
+    let line2 = isMax ? '已满级' : `升级 → 射程 ${Math.round(next.range)}`;
 
     if (tower.facility === 'barracks' && tower.heroId) {
       const h = ConfigStore.getHero(tower.heroId);
@@ -3602,9 +3799,17 @@ export class HudController {
         (tower.heroAttack ?? h.garrisonStats.attack) *
           (1 + (tower.level - 1) * state.balance.economy.towerLevelDamageBonus),
       );
-      title = `${h.title} Lv.${tower.level}`;
-      line1 = `攻 ${atk} · 血 ${Math.ceil(tower.heroHp ?? h.garrisonStats.maxHp)}`;
-      line2 = isMax ? '已满级' : `升级 → 守${next.deployment}`;
+      const nextAtk = Math.round(
+        (tower.heroAttack ?? h.garrisonStats.attack) *
+          (1 + tower.level * state.balance.economy.towerLevelDamageBonus),
+      );
+      title = `兵营 Lv.${tower.level} · ${h.title}`;
+      line1 = `攻 ${atk} · 血 ${Math.ceil(tower.heroHp ?? h.garrisonStats.maxHp)} · 自带 ${formatSquad(tower.squad)}`;
+      line2 = isMax ? '已满级' : `升级 → 攻${nextAtk} · 自动增兵(${nextCap}人口) · 范围${Math.round(next.deployment)}`;
+    } else if (tower.facility === 'barracks') {
+      title = `兵营 Lv.${tower.level}`;
+      line1 = `自带 ${formatSquad(tower.squad)} · 驻守范围 ${Math.round(stat.deployment)}`;
+      line2 = isMax ? '已满级' : `升级 → 自动增兵(${nextCap}人口) · 范围${Math.round(next.deployment)}`;
     } else if (tower.facility === 'prism') {
       const netN = tower.prismNetworkSize ?? 1;
       const actK = tower.prismActiveCount ?? 0;
@@ -3614,23 +3819,23 @@ export class HudController {
         role === 'active'
           ? `主体 ${actK}/${netN} · 倍率 x${tower.prismMultiplier.toFixed(2)}`
           : role === 'support'
-            ? `充能中 · ${netN}塔动态联动`
-            : `待机 · ${netN}塔动态联动`;
-      line2 = isMax ? '已满级' : `升级 → x${next.damage.toFixed(2)}`;
+            ? `充能中 · ${netN}塔联动`
+            : `待机 · ${netN}塔联动`;
+      line2 = isMax ? '已满级' : `升级 → 倍率 x${next.damage.toFixed(2)}`;
     } else if (tower.facility === 'matrix') {
       const el = ConfigStore.elements[tower.element ?? state.activeElement];
       const dmg = Math.round(el.baseDamage * (1 + (tower.level - 1) * state.balance.economy.towerLevelDamageBonus));
-      title = `${el.name} Lv.${tower.level}`;
-      line1 = `伤 ${dmg} · 程 ${Math.round(stat.range)}`;
-      line2 = isMax ? '已满级' : `升级 → x${next.damage.toFixed(2)}`;
+      title = `矩阵塔 Lv.${tower.level} · ${el.name}`;
+      line1 = `伤害 ${dmg} · 射程 ${Math.round(stat.range)}`;
+      line2 = isMax ? '已满级' : `升级 → 伤害 x${next.damage.toFixed(2)}`;
     } else if (tower.facility === 'superweapon') {
       const sw = ConfigStore.superweapons[state.activeSuperweapon];
       title = `${sw.name} Lv.${tower.level}`;
       line1 = `冷却 ${Math.round(stat.cooldown)}秒`;
-      line2 = isMax ? '已满级' : `升级 → ${Math.round(next.cooldown)}秒`;
+      line2 = isMax ? '已满级' : `升级 → 冷却 ${Math.round(next.cooldown)}秒`;
     }
 
-    this.createParchmentNote(host, cx, title, line1, line2);
+    this.createParchmentNote(title, line1, line2);
   }
 
   public showSettingsModal(state?: GameState): void {
@@ -3751,76 +3956,345 @@ export class HudController {
     this.activeModalKind = 'result';
 
     const win = state.phase === 'victory';
-    const panel = this.createModalBackdrop(
-      606,
-      530,
-      state.run?.endless?'无尽守城 · 本局结算':win ? '守卫成功!' : '防线失守 · 基地被突破',
-    );
-
-    const summary = this.createLabel(panel, 'Summary', 0, 46, 560, 244, 18, false);
+    const isEndless = Boolean(state.run?.endless);
     const heroTitle = ConfigStore.getHero(state.commander.heroId).title;
-    if (win) {
-      summary.string = `关卡【${state.level.name}】通关!\n大统领：${heroTitle}\n剩余基地生命：${state.baseHp}/${state.baseMaxHp}`;
-      summary.color = new Color(150, 255, 190, 255);
-    } else {
+    const w = 600;
+    const h = win && !isEndless ? 404 : 444;
+    const panel = this.createModalBackdrop(w, h, '');
+
+    // Tier 1: Protruding ribbon banner + concise subtitle
+    const bannerNode = createUINode('ResultBanner', 430, 62);
+    bannerNode.setPosition(0, h * 0.5 - 8, 0);
+    const bg = bannerNode.addComponent(Graphics);
+    const bannerInk = new Color(46, 26, 12, 255);
+    const tailCol = win && !isEndless
+      ? hexToColor('#9B6416')
+      : isEndless
+        ? new Color(34, 68, 108, 255)
+        : new Color(102, 34, 30, 255);
+    const bodyCol = win && !isEndless
+      ? hexToColor('#C98924')
+      : isEndless
+        ? new Color(52, 98, 152, 255)
+        : new Color(148, 46, 40, 255);
+    const trimCol = win && !isEndless
+      ? hexToColor('#FFE278')
+      : isEndless
+        ? new Color(156, 212, 255, 255)
+        : new Color(245, 168, 122, 255);
+    // Forked left & right ribbon tails
+    for (const d of [-1, 1]) {
+      bg.fillColor = tailCol;
+      bg.strokeColor = bannerInk;
+      bg.lineWidth = 2.4;
+      bg.moveTo(d * 145, 18);
+      bg.lineTo(d * 204, 18);
+      bg.lineTo(d * 188, 0);
+      bg.lineTo(d * 204, -18);
+      bg.lineTo(d * 145, -18);
+      bg.close();
+      bg.fill();
+      bg.stroke();
+    }
+    bg.fillColor = bodyCol;
+    bg.strokeColor = bannerInk;
+    bg.lineWidth = 2.8;
+    bg.roundRect(-162, -26, 324, 52, 12);
+    bg.fill();
+    bg.stroke();
+    bg.strokeColor = trimCol;
+    bg.lineWidth = 1.8;
+    bg.roundRect(-157, -21, 314, 42, 9);
+    bg.stroke();
+    panel.addChild(bannerNode);
+
+    const bannerLbl = this.createLabel(bannerNode, 'BannerTitle', 0, 1, 300, 42, 28, true);
+    bannerLbl.string = isEndless ? '无尽守城 · 结算' : win ? '守卫成功！' : '防线失守';
+    bannerLbl.color = hexToColor('#FFF8DC');
+    bannerLbl.enableOutline = true;
+    bannerLbl.outlineColor = new Color(56, 28, 8, 255);
+    bannerLbl.outlineWidth = 3;
+
+    let subText = `${state.level.name}  ·  大统领：${heroTitle}`;
+    if (isEndless && state.run) {
+      subText = `守住 ${state.run.completed} 波 · 历史最佳 ${state.progress.best} 波${state.baseHp <= 0 ? '' : ' · 主动撤离'}`;
+    } else if (state.level.daily !== undefined && win && state.run) {
+      subText += state.run.earned
+        ? ' · 今日首胜'
+        : state.level.daily === today()
+          ? ' · 今日已领'
+          : ' · 已跨日';
+    }
+    const subLbl = this.createLabel(panel, 'ResultSub', 0, h * 0.5 - 58, 540, 26, 15, false);
+    subLbl.string = subText;
+    subLbl.color = new Color(225, 212, 186, 235);
+
+    if (win && !isEndless && state.run) {
+      // 3 big golden stars with staggered smash-in pop animation
+      const drawStar = (g: Graphics, outerR: number, fillCol: Color, strokeCol: Color) => {
+        const innerR = outerR * 0.44;
+        g.fillColor = fillCol;
+        g.strokeColor = strokeCol;
+        g.lineWidth = 2.4;
+        for (let k = 0; k < 10; k++) {
+          const ang = Math.PI * 0.5 + (k * Math.PI) / 5;
+          const rad = k % 2 === 0 ? outerR : innerR;
+          const sx = Math.cos(ang) * rad;
+          const sy = Math.sin(ang) * rad;
+          if (k === 0) g.moveTo(sx, sy);
+          else g.lineTo(sx, sy);
+        }
+        g.close();
+        g.fill();
+        g.stroke();
+      };
+      const starSpecs: Array<[number, number, number, number]> = [
+        [-82, 82, 25, 10],
+        [0, 92, 31, 0],
+        [82, 82, 25, -10],
+      ];
+      starSpecs.forEach(([sx, sy, sr, ang], idx) => {
+        const earned = idx < state.run!.stars;
+        const holder = createUINode(`StarSlot_${idx}`, sr * 2.5, sr * 2.5);
+        holder.setPosition(sx, sy, 0);
+        panel.addChild(holder);
+
+        // Recessed socket
+        const socketG = holder.addComponent(Graphics);
+        drawStar(socketG, sr, new Color(54, 42, 34, 225), new Color(32, 22, 16, 240));
+
+        if (earned) {
+          const starNode = createUINode(`StarPop_${idx}`, sr * 2.6, sr * 2.6);
+          starNode.angle = ang;
+          starNode.setScale(0.001, 0.001, 1);
+          holder.addChild(starNode);
+
+          const sg = starNode.addComponent(Graphics);
+          sg.fillColor = new Color(255, 216, 84, 58);
+          sg.circle(0, 0, sr * 1.28);
+          sg.fill();
+          drawStar(sg, sr, hexToColor('#FFD644'), new Color(92, 50, 12, 255));
+          // Sunlit inner highlight
+          sg.fillColor = hexToColor('#FFF6B0');
+          sg.circle(-sr * 0.14, sr * 0.14, sr * 0.24);
+          sg.fill();
+
+          this.resultStarAnims.push({
+            node: starNode,
+            delay: 0.14 + idx * 0.22,
+            elapsed: 0,
+            vibrated: false,
+          });
+        }
+      });
+    } else if (!win && !isEndless) {
+      // Compact tactical breach tip box on defeat
+      const tipBox = createUINode('BreachBox', 532, 76);
+      tipBox.setPosition(0, 82, 0);
+      const tg = tipBox.addComponent(Graphics);
+      this.drawRoundedPanel(tg, 532, 76, new Color(68, 30, 28, 220), new Color(195, 96, 86, 185));
+      panel.addChild(tipBox);
+
       const b = state.firstBreach;
       const breachText = b
         ? `首次失守：第 ${b.wave} 波 · ${HudController.LANE_NAME[b.lane] ?? b.lane} · ${b.enemyName}`
         : '基地生命归零';
-      const hint = b?.role!==undefined ? counters[b.role]||'在出口补防' : b ? ({
-        'swift-spider': '在漏怪路后段补群攻，切到最前排。',
-        'shield-goblin': '用光绫塔打重甲，兵营留给快怪。',
-        'goblin-shaman': '前段塔改为萨满优先，减少后续加速。',
-        'goblin-giant': '连线光绫塔锁定高血量，留技能清护卫。',
-        'goblin-grunt': '在密集路段补矩阵，统领守汇流口。',
-      })[b.enemyId] : '';
-      const effects=b?.wars?.map(i=>wars[i]?.[1]).filter(Boolean).join(' · ');
-      summary.string=[breachText,effects?'当时强化：'+effects:'',hint].filter(Boolean).join('\n');
-      summary.color = new Color(255, 185, 175, 255);
+      const hint =
+        b?.role !== undefined
+          ? counters[b.role] || '在出口补防'
+          : b
+            ? ({
+                'swift-spider': '在漏怪路后段补群攻，切到最前排。',
+                'shield-goblin': '用光绫塔打重甲，兵营留给快怪。',
+                'goblin-shaman': '前段塔改为萨满优先，减少后续加速。',
+                'goblin-giant': '连线光绫塔锁定高血量，留技能清护卫。',
+                'goblin-grunt': '在密集路段补矩阵，统领守汇流口。',
+              })[b.enemyId]
+            : '';
+      const effects = b?.wars?.map((i) => wars[i]?.[1]).filter(Boolean).join(' · ');
+      const tipLbl = this.createLabel(tipBox, 'BreachTip', 0, 0, 504, 64, 15, false);
+      tipLbl.string = [breachText, effects ? '当时强化：' + effects : '', hint].filter(Boolean).join('\n');
+      tipLbl.color = new Color(255, 198, 186, 255);
     }
 
-    if(state.run){
-      const a=state.run;
-      if(state.level.daily!==undefined&&win)summary.string+=a.earned?'\n今日首胜奖励已到账':state.level.daily===today()?'\n今日已领 · 本次为练习':'\n已跨日，请进入今日挑战';
-      if(a.endless)summary.string='守住 '+a.completed+' 波 · 最佳 '+state.progress.best+' 波'+(state.baseHp<=0?'\n'+summary.string:' · 主动撤离');
-      summary.string+='\n击杀 '+a.kills+'   最高连杀 '+state.bestCombo+'   有效伤害 '+Math.round(state.damage.normal+state.damage.bypass);
-      summary.string+='\n'+ '★'.repeat(a.stars)+'  本局卷轴 +'+a.earned;
+    // Tier 2: Prominent luminous scroll reward bar
+    const rewardY = win && !isEndless ? 12 : 4;
+    const rewardBar = createUINode('RewardStrip', 528, 58);
+    rewardBar.setPosition(0, rewardY, 0);
+    const rg = rewardBar.addComponent(Graphics);
+    this.drawRoundedPanel(rg, 528, 58, new Color(72, 52, 26, 240), new Color(246, 204, 96, 240));
+    // Rolled parchment scroll icon with gold end-knobs & crimson seal
+    const sx = -155;
+    rg.fillColor = new Color(255, 224, 108, 45);
+    rg.circle(sx, 0, 24);
+    rg.fill();
+    rg.fillColor = hexToColor('#F4E2B6');
+    rg.strokeColor = new Color(78, 46, 18, 255);
+    rg.lineWidth = 2;
+    rg.roundRect(sx - 15, -11, 30, 22, 4);
+    rg.fill();
+    rg.stroke();
+    rg.fillColor = hexToColor('#E4BA58');
+    rg.roundRect(sx - 18, -14, 7, 28, 3);
+    rg.roundRect(sx + 11, -14, 7, 28, 3);
+    rg.fill();
+    rg.stroke();
+    rg.fillColor = new Color(196, 48, 42, 255);
+    rg.fillRect(sx - 3, -11, 6, 22);
+    rg.circle(sx, 0, 4.5);
+    rg.fill();
+    panel.addChild(rewardBar);
+
+    const earned = state.run?.earned ?? 0;
+    const rewardTag = this.createLabel(rewardBar, 'RewardTag', -58, 0, 120, 32, 16, true);
+    rewardTag.string = '本局奖励';
+    rewardTag.color = hexToColor('#E6CB88');
+
+    const rewardVal = this.createLabel(rewardBar, 'RewardVal', 92, 0, 230, 38, 24, true);
+    rewardVal.string = `卷轴 +${earned}${win && state.level.daily !== undefined && earned === 0 ? '（练习）' : ''}`;
+    rewardVal.color = hexToColor('#FFE26A');
+    rewardVal.enableOutline = true;
+    rewardVal.outlineColor = new Color(56, 30, 10, 255);
+    rewardVal.outlineWidth = 2;
+
+    // Tier 3: Compact 1x3 stat grid
+    const statsY = -66;
+    const statItems: Array<{ label: string; val: string; color: Color }> = [
+      {
+        label: isEndless ? '防守波次' : '基地生命',
+        val: isEndless ? `${state.run?.completed ?? 0} 波` : `${state.baseHp}/${state.baseMaxHp}`,
+        color: !isEndless && state.baseHp >= state.baseMaxHp ? hexToColor('#92F0A8') : hexToColor('#F7EFE0'),
+      },
+      {
+        label: '消灭敌军',
+        val: `${state.run?.kills ?? 0}`,
+        color: hexToColor('#F7EFE0'),
+      },
+      {
+        label: '最高连杀',
+        val: `${state.bestCombo}`,
+        color: hexToColor('#FFD875'),
+      },
+    ];
+    statItems.forEach((item, idx) => {
+      const card = createUINode(`StatCard_${idx}`, 166, 62);
+      card.setPosition((idx - 1) * 180, statsY, 0);
+      const cg = card.addComponent(Graphics);
+      this.drawRoundedPanel(cg, 166, 62, new Color(26, 20, 17, 232), new Color(168, 128, 72, 135));
+      panel.addChild(card);
+
+      const kl = this.createLabel(card, 'K', 0, 14, 150, 20, 13, false);
+      kl.string = item.label;
+      kl.color = new Color(196, 182, 158, 230);
+
+      const vl = this.createLabel(card, 'V', 0, -11, 150, 28, 21, true);
+      vl.string = item.val;
+      vl.color = item.color;
+    });
+
+    // Tier 4: Intuitive bottom action buttons
+    const btnY = win && !isEndless ? -148 : -158;
+    const stage = state.run?.stage ?? state.level.stage;
+    const diff = state.run?.difficulty ?? state.level.difficulty ?? 0;
+    const isCampaign = Boolean(
+      state.run && !isEndless && state.level.daily === undefined && stage !== undefined,
+    );
+    const hasNextStage = win && isCampaign && stage! < 15;
+
+    if (win) {
+      this.createActionButton(
+        panel,
+        'NextOrMapBtn',
+        -124,
+        btnY,
+        240,
+        58,
+        hasNextStage ? '下一关 ▶' : '返回大地图',
+        new Color(40, 146, 88, 255),
+        () => {
+          this.clearModal();
+          if (hasNextStage) {
+            const nextStage = stage! + 1;
+            const nextDiff = unlocked(this.progress, nextStage, diff) ? diff : 0;
+            const nextLevel = scenario(nextStage, nextDiff);
+            this.selectedMenuLevel = nextLevel;
+            this.selectedMenuHero = state.commander.heroId;
+            this.cb.onStartMatch(nextLevel, state.commander.heroId);
+          } else {
+            this.cb.onOpenMenu();
+          }
+        },
+      );
+      this.createActionButton(
+        panel,
+        'MenuBtn',
+        102,
+        btnY,
+        186,
+        58,
+        '选关 / 换统领',
+        new Color(58, 72, 108, 255),
+        () => {
+          this.clearModal();
+          this.cb.onOpenMenu();
+        },
+      );
+      this.createActionButton(
+        panel,
+        'RetryMiniBtn',
+        236,
+        btnY,
+        54,
+        58,
+        '↻',
+        new Color(74, 58, 46, 245),
+        () => {
+          this.clearModal();
+          this.cb.onRetrySameCommander();
+        },
+      );
+    } else {
+      this.createActionButton(
+        panel,
+        'RetryBtn',
+        -124,
+        btnY,
+        236,
+        60,
+        '立即重试',
+        new Color(40, 146, 88, 255),
+        () => {
+          this.clearModal();
+          this.cb.onRetrySameCommander();
+        },
+      );
+      this.createActionButton(
+        panel,
+        'MenuBtn',
+        124,
+        btnY,
+        236,
+        60,
+        '选关 / 换统领',
+        new Color(58, 72, 108, 255),
+        () => {
+          this.clearModal();
+          this.cb.onOpenMenu();
+        },
+      );
     }
-    this.createActionButton(
-      panel,
-      'RetryBtn',
-      -125,
-      -140,
-      220,
-      68,
-      '保留统领重试',
-      new Color(44, 136, 92, 255),
-      () => {
-        this.clearModal();
-        this.cb.onRetrySameCommander();
-      },
-    );
-    this.createActionButton(
-      panel,
-      'MenuBtn',
-      125,
-      -140,
-      220,
-      68,
-      '重新选关/统领',
-      new Color(62, 74, 112, 255),
-      () => {
-        this.clearModal();
-        this.cb.onOpenMenu();
-      },
-    );
   }
 
   private createModalBackdrop(w: number, h: number, title: string): Node {
     const dim = createUINode('ModalDim', 720, 1280);
     const dimG = dim.addComponent(Graphics);
     if(this.activeModalKind==='menu')this.picture(this.modalRoot,'world',0,0,720,1280);
-    dimG.fillColor = new Color(15, 12, 8, this.activeModalKind==='menu'?92:155);
+    dimG.fillColor = new Color(
+      15,
+      12,
+      8,
+      this.activeModalKind === 'menu' ? 92 : this.activeModalKind === 'result' ? 208 : 155,
+    );
     dimG.fillRect(-360, -640, 720, 1280);
     dim.on(Node.EventType.TOUCH_END, (ev: { propagationStopped?: boolean }) => {
       ev.propagationStopped = true;
@@ -3841,9 +4315,11 @@ export class HudController {
     });
     dim.addChild(panel);
 
-    const hdr = this.createLabel(panel, 'ModalTitle', 0, h * 0.5 - 42, w - 40, 44, 26, true);
-    hdr.string = title;
-    hdr.color = new Color(255, 235, 155, 255);
+    if (title) {
+      const hdr = this.createLabel(panel, 'ModalTitle', 0, h * 0.5 - 42, w - 40, 44, 26, true);
+      hdr.string = title;
+      hdr.color = new Color(255, 235, 155, 255);
+    }
     return panel;
   }
 
