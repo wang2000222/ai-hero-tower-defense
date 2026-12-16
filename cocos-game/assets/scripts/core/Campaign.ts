@@ -1,5 +1,28 @@
 import {distToSegment} from './MathUtils';
-import { EnemyId, LaneId, LevelConfig, MapData } from '../config/GameTypes';
+import { ElementType, EnemyId, LaneId, LevelConfig, MapData } from '../config/GameTypes';
+
+export const STAGE_ELEMENTS: readonly ElementType[] = [
+  'fire',     // 1 林间小径
+  'fire',     // 2 蛛网密林
+  'electric', // 3 木盾营地
+  'ice',      // 4 溪流哨站
+  'electric', // 5 双岔古桥
+  'fire',     // 6 碎石峡谷
+  'ice',      // 7 狼嚎山谷
+  'electric', // 8 奔袭平原
+  'poison',   // 9 瘟疫沼泽
+  'dark',     // 10 祭祀遗迹
+  'fire',     // 11 爆裂矿洞
+  'dark',     // 12 暗影森林
+  'electric', // 13 王城外围
+  'poison',   // 14 巨魔要塞
+  'dark',     // 15 暴君王座
+];
+
+export function stageElement(stage: number): ElementType {
+  const idx = Math.max(0, Math.min(STAGE_ELEMENTS.length - 1, Math.floor(stage) - 1));
+  return STAGE_ELEMENTS[idx] ?? 'fire';
+}
 
 export const chapters = [
   [
@@ -127,7 +150,7 @@ export const chapters = [
 export const wars = [["WS01","强健体魄","生命提高20%","持续伤害"],
   ["WS02","急行军","移速提高10%","提前拦截"],
   ["WS03","武器强化","攻击提高15%","前排护盾"],
-  ["WS04","铁甲训练","护甲加8个百分点","魔法或光绫"],
+  ["WS04","铁甲训练","护甲加8个百分点","魔法或光棱"],
   ["WS05","魔法抗性","魔抗加8个百分点","物理集火"],
   ["WS06","狂热军团","攻速提高15%","放风筝"],
   ["WS07","快速增援","普通敌人数量增加20%","范围攻击"],
@@ -170,7 +193,7 @@ const skins: EnemyId[] = ['goblin-grunt','swift-spider','shield-goblin','goblin-
 export const skin = (role:number) => skins[[0,1,2,0,3,4,1,0,1,3,0,0,2,4,2,4,0][role]];
 export function scenario(stage:number, difficulty:number):LevelConfig {
   const [name,elite,tip] = chapters[stage-1];
-  return {stage,difficulty,id:'forest-'+stage+'-'+difficulty, name:difficulty===3?'无尽守城':name.split(' ')[0],
+  return {stage,difficulty,element:stageElement(stage),id:'forest-'+stage+'-'+difficulty, name:difficulty===3?'无尽守城':name.split(' ')[0],
     subtitle: name+' · '+difficulties[difficulty],focusTip:elite+' · '+tip,mapId:stage===5?'twin-fork-bridges':'forest-'+stage,
     startGold:difficulty===3?300:Math.round((195+stage*9)*(difficulty===2?.95:1)),
     baseMaxHp:[20,15,10,20][difficulty],waves:[]};
@@ -283,6 +306,7 @@ export interface Profile {
   records?:number[];
   combo?:number;
   claimed?:string[];
+  bestiaryClaimed?:number[];
   dailyWin?:number;
   dailyCount?:number;
   quality?:'auto'|'high'|'low';
@@ -301,7 +325,7 @@ export const branches:Research[][]=[
  ['陨石降临',1,20,1,[],'指定区域召唤一颗陨石'],
  ['陨石威力',5,25,3,[0],'伤害每级 +15%'],['爆炸范围',5,25,3,[0],'半径每级 +8%'],
  ['高温燃烧',3,50,6,[1],'灼烧每级延长1秒'],['冲击波',3,50,6,[2],'外围伤害每级 +10%'],
- ['熔岩地带',3,80,10,[3],'余烬持续伤害每级 +2秒'],['碎片飞溅',3,80,10,[4],'每级追加2枚碎片'],
+ ['熔岩地带',3,80,10,[3],'余烬持续时间每级 +2秒'],['碎片飞溅',3,80,10,[4],'每级追加2枚碎片'],
  ['多重陨石',2,150,15,[5,6],'每级多召唤一颗陨石'],['天火精通',5,100,15,[7],'冷却每级减少4%'],
  ['陨石雨',1,300,30,[8],'追加六颗小陨石'],['末日天灾',1,600,45,[9],'中心陨石半径和威力翻倍']
  ],
@@ -342,6 +366,29 @@ export function research(p:Profile,tree:number,node:number){
   p.research[tree][node]=info.n+1;
   p.tech[tree]=1;
   return true;
+}
+
+export function researchSpent(p:Profile):{points:number;scrolls:number}{
+  let points=0,scrolls=0;
+  for(let t=0;t<branches.length;t++){
+    for(let i=0;i<branches[t].length;i++){
+      const n=rank(p,t,i);
+      points+=n;
+      const base=branches[t][i][2];
+      for(let k=0;k<n;k++)scrolls+=Math.round(base*1.4**k);
+    }
+  }
+  return {points,scrolls};
+}
+
+export function resetResearch(p:Profile):{points:number;scrolls:number}{
+  const spent=researchSpent(p);
+  if(spent.points>0){
+    p.scrolls+=spent.scrolls;
+    p.research=[[],[],[]];
+    p.tech=[0,0,0];
+  }
+  return spent;
 }
 
 export const cards = [
@@ -457,7 +504,7 @@ export const groups:Record<string,number[]>={
     };
 export const family=(id:number)=>Object.keys(groups).find(k=>groups[k].includes(id))??'通用';
 
-export const counters=['弯道补矩阵，覆盖密集杂兵','出口补减速，优先攻击最前排','光绫集火盾兵，侧面布塔','调统领靠近弓箭手','优先击杀萨满，避免群体加速','集中火力攻击高血量巨人','出口增设拦截，防止野狼突进','兵营堵路，后排补群攻','分散驻军，优先清毒蛛','优先击杀祭司，阻止群体治疗','提前集火爆破手','统领回防，拦截刺客','调统领突进投石手','集中火力压制巨魔回复','用光绫集火禁卫','技能留给暴君与护卫','优先摧毁加速图腾'];
+export const counters=['弯道补矩阵，覆盖密集杂兵','出口补减速，优先攻击最前排','光棱集火盾兵，侧面布塔','调统领靠近弓箭手','优先击杀萨满，避免群体加速','集中火力攻击高血量巨人','出口增设拦截，防止野狼突进','兵营堵路，后排补群攻','分散驻军，优先清毒蛛','优先击杀祭司，阻止群体治疗','提前集火爆破手','统领回防，拦截刺客','调统领突进投石手','集中火力压制巨魔回复','用光棱集火禁卫','技能留给暴君与护卫','优先摧毁加速图腾'];
 export const familyEffects:Record<string,string>={
   光绫:'光绫直接伤害',兵营:'兵营与友军伤害',元素:'矩阵直接伤害',统领:'统领直接伤害',
   科技:'科技冷却速度',超武:'超武冷却速度',经济:'每波额外金币'
@@ -488,6 +535,67 @@ export function achievements(p:Profile){
     {id:'endless',name:'不落要塞',hint:'无尽守住波数',value:p.best,goal:30,reward:40},
     {id:'daily',name:'三日守望',hint:'不同日期挑战首胜',value:p.dailyCount??0,goal:3,reward:30}
   ];
+}
+export const BESTIARY_MILESTONES: ReadonlyArray<{count:number;reward:number}> = [
+  {count:5,reward:15},
+  {count:10,reward:30},
+  {count:17,reward:50},
+];
+export function claimBestiaryMilestone(p:Profile,count:number):number{
+  const m=BESTIARY_MILESTONES.find(x=>x.count===count);
+  if(!m||(p.discovered?.length??0)<count||p.bestiaryClaimed?.includes(count))return 0;
+  (p.bestiaryClaimed??=[]).push(count);
+  p.scrolls+=m.reward;
+  return m.reward;
+}
+export function dailyPreviewRoles(day=today()):Array<{id:number;elite:boolean}>{
+  const lvl=dailyLevel(day);
+  const stage=lvl.stage??1;
+  const c=new Campaign(lvl,day*97+13);
+  const seen=new Map<number,boolean>();
+  const sigElite=Math.max(0,Math.min(roles.length-1,stage-1));
+  seen.set(sigElite,true);
+  for(let w=1;w<=c.total;w++){
+    c.next=w;
+    c.prepare();
+    for(const sp of c.wave()){
+      const prev=seen.get(sp.role)??false;
+      seen.set(sp.role,prev||Boolean(sp.elite));
+    }
+  }
+  return Array.from(seen.entries())
+    .sort((a,b)=>{
+      if(a[0]===sigElite)return -1;
+      if(b[0]===sigElite)return 1;
+      if(a[1]!==b[1])return a[1]?-1:1;
+      return a[0]-b[0];
+    })
+    .slice(0,6)
+    .map(([id,elite])=>({id,elite}));
+}
+export function stageEnemyRoles(level:LevelConfig):number[]{
+  if(level.difficulty===3){
+    return roles.map((_,i)=>i);
+  }
+  const stage=Math.max(1,Math.min(chapters.length,level.stage??1));
+  const d=Math.max(0,Math.min(2,level.difficulty??0));
+  const set=new Set<number>();
+  for(let r=0;r<Math.min(roles.length,stage);r++)set.add(r);
+  set.add(Math.max(0,Math.min(roles.length-1,stage-1)));
+  if(stage===15){
+    set.add(5);
+    set.add(15);
+  }
+  const total=chapters[stage-1][3];
+  const ec=[stage>3?1:0,2,4][d];
+  if(ec>0){
+    for(const r of [0,1,5,11,14,16])set.add(r);
+  }
+  const evolutions=Math.min(total-1,[Math.min(2,Math.floor(stage/4)),3,5][d]);
+  if(evolutions>0){
+    for(const r of [2,3,9,11,16])set.add(r);
+  }
+  return Array.from(set).sort((a,b)=>a-b);
 }
 export function claim(p:Profile,id:string){
   const a=achievements(p).find(x=>x.id===id);

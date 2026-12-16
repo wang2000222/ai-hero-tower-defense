@@ -1,9 +1,11 @@
-import { Color, Graphics, Label, Node } from 'cc';
+import { Color, Label, Node } from 'cc';
 import { createUINode } from '../UiNodeUtils';
 import { hexToColor } from '../BattleRenderer';
+import { UiSpriteCache, type RoundedBoxParts } from './UiSpriteCache';
 
 interface FlyingCoin {
   active: boolean;
+  node: Node;
   sx: number;
   sy: number;
   tx: number;
@@ -18,10 +20,9 @@ const MAX_COINS = 32;
 
 export class UIFeedbackController {
   private readonly fxLayer: Node;
-  private readonly coinGfx: Graphics;
   private readonly coins: FlyingCoin[] = [];
   private readonly bossRoot: Node;
-  private readonly bossGfx: Graphics;
+  private readonly bossBox: RoundedBoxParts;
   private readonly bossLabel: Label;
   private bossTimer = 0;
   private goldDisplay = -1;
@@ -32,21 +33,31 @@ export class UIFeedbackController {
     topSafeOffset: number,
   ) {
     this.fxLayer = createUINode('UiFeedbackLayer', 720, 1280);
-    this.coinGfx = this.fxLayer.addComponent(Graphics);
     parent.addChild(this.fxLayer);
 
     for (let i = 0; i < MAX_COINS; i++) {
+      const coinNode = createUINode('CoinOrb', 13, 13);
+      UiSpriteCache.attachCircle(coinNode, new Color(250, 198, 48, 245), hexToColor('#FFF8C4', 240));
+      coinNode.active = false;
+      this.fxLayer.addChild(coinNode);
       this.coins.push({
         active: false,
+        node: coinNode,
         sx: 0, sy: 0, tx: 0, ty: 0, cx: 0, cy: 0,
         age: 0, duration: 0.55,
       });
     }
 
-    this.bossRoot = createUINode('BossIntroBanner', 440, 52);
+    this.bossRoot = createUINode('BossIntroBanner', 428, 46);
     this.bossRoot.setPosition(0, 492 - topSafeOffset, 0);
     this.bossRoot.active = false;
-    this.bossGfx = this.bossRoot.addComponent(Graphics);
+    this.bossBox = UiSpriteCache.attachRoundedBox(
+      this.bossRoot,
+      428,
+      46,
+      new Color(46, 14, 14, 224),
+      new Color(255, 185, 76, 238),
+    );
 
     const lblNode = createUINode('BossTxt', 410, 40);
     this.bossLabel = lblNode.addComponent(Label);
@@ -63,7 +74,10 @@ export class UIFeedbackController {
   }
 
   public reset(goldValue: number): void {
-    for (const c of this.coins) c.active = false;
+    for (const c of this.coins) {
+      c.active = false;
+      c.node.active = false;
+    }
     this.goldDisplay = goldValue;
     this.goldPopTimer = 0;
     this.bossTimer = 0;
@@ -119,15 +133,18 @@ export class UIFeedbackController {
 
   public tick(dt: number, modalOpen: boolean): void {
     this.fxLayer.active = !modalOpen;
-    this.coinGfx.clear();
 
     if (!modalOpen) {
       for (const c of this.coins) {
         if (!c.active) continue;
         c.age += dt;
-        if (c.age < 0) continue;
+        if (c.age < 0) {
+          c.node.active = false;
+          continue;
+        }
         if (c.age >= c.duration) {
           c.active = false;
+          c.node.active = false;
           this.goldPopTimer = 0.16;
           continue;
         }
@@ -135,13 +152,8 @@ export class UIFeedbackController {
         const inv = 1 - u;
         const x = inv * inv * c.sx + 2 * inv * u * c.cx + u * u * c.tx;
         const y = inv * inv * c.sy + 2 * inv * u * c.cy + u * u * c.ty;
-        this.coinGfx.fillColor = new Color(250, 198, 48, 245);
-        this.coinGfx.circle(x, y, 6.2);
-        this.coinGfx.fill();
-        this.coinGfx.strokeColor = hexToColor('#FFF8C4', 240);
-        this.coinGfx.lineWidth = 1.4;
-        this.coinGfx.circle(x, y, 4.2);
-        this.coinGfx.stroke();
+        c.node.active = true;
+        c.node.setPosition(x, y, 0);
       }
     }
 
@@ -152,14 +164,10 @@ export class UIFeedbackController {
       } else {
         this.bossRoot.active = true;
         const a = this.bossTimer < 0.45 ? this.bossTimer / 0.45 : 1;
-        this.bossGfx.clear();
-        this.bossGfx.fillColor = new Color(46, 14, 14, Math.round(a * 224));
-        this.bossGfx.roundRect(-214, -23, 428, 46, 23);
-        this.bossGfx.fill();
-        this.bossGfx.lineWidth = 2.4;
-        this.bossGfx.strokeColor = new Color(255, 185, 76, Math.round(a * 238));
-        this.bossGfx.roundRect(-214, -23, 428, 46, 23);
-        this.bossGfx.stroke();
+        this.bossBox.bg.color = new Color(46, 14, 14, Math.round(a * 224));
+        if (this.bossBox.border) {
+          this.bossBox.border.color = new Color(255, 185, 76, Math.round(a * 238));
+        }
         const col = this.bossLabel.color;
         this.bossLabel.color = new Color(col.r, col.g, col.b, Math.round(a * 255));
       }

@@ -445,7 +445,9 @@ export class GameState {
     if(e.freezeTimer>0)return;
     if((e.isBoss||e.elite)&&this.elapsedTime>=e.skillAt!-1.25&&e.warnAt!==e.skillAt){
       e.warnAt=e.skillAt;this.cue('warning',4);
-      this.aura(e,e.isBoss?260:135,'#FF4343','！'+(e.isBoss?'震地':chapters[role][1].split('·')[1]));
+      const warnR = e.isBoss?260:135;
+      this.aura(e,warnR,'#FF4343','！'+(e.isBoss?'震地':chapters[role][1].split('·')[1]));
+      this.vfxQueue.push({type:'boss_skill',x:e.x,y:e.y,radius:warnR,isSlam:false});
     }
     if(this.elapsedTime<e.skillAt!)return;
     if(e.elite||e.isBoss)this.cue('elite'+(e.isBoss?15:role),4);
@@ -673,6 +675,7 @@ export class GameState {
     const swTypes = ConfigStore.superweaponTypes;
     this.activeElement =
       options?.forcedElement ??
+      level.element ??
       elTypes[Math.floor(this.rng() * elTypes.length)];
     this.activeSuperweapon =
       options?.forcedSuperweapon ??
@@ -1270,6 +1273,8 @@ export class GameState {
 
     switch (this.commander.heroId) {
       case 'deepseek': {
+        const dashFromX = this.commander.x;
+        const dashFromY = this.commander.y;
         const d = dist(this.commander.x, this.commander.y, tx, ty);
         const maxDash = sp.maxDashDistance ?? 220;
         const ratio = d > maxDash && d > 1 ? maxDash / d : 1;
@@ -1295,6 +1300,15 @@ export class GameState {
           e.commanderMarkTimer = Math.max(e.commanderMarkTimer, markDuration);
           this.applyDamageToEnemy(e, skillDmg, true);
         }
+        this.vfxQueue.push({
+          type: 'hero_dash',
+          heroId: 'deepseek',
+          fromX: dashFromX,
+          fromY: dashFromY,
+          toX: dashDest.x,
+          toY: dashDest.y,
+          radius: markRadius,
+        });
         this.vfxQueue.push({
           type: 'ring_burst',
           x: dashDest.x,
@@ -1909,6 +1923,14 @@ export class GameState {
           e.blockedByWallTimer = 0.2;
           e.armorShredTimer = Math.max(e.armorShredTimer, wallShredDur);
           e.armorShredAmount = Math.max(e.armorShredAmount, wallShred);
+          if (shouldTick) {
+            this.vfxQueue.push({
+              type: 'shield_deflect',
+              x: e.x,
+              y: e.y,
+              armorShred: wallShred > 0,
+            });
+          }
         }
 
         if (shouldTick && z.dps > 0) {
@@ -2467,6 +2489,8 @@ export class GameState {
           y: primary.y,
           radius: stats.radius,
           colorHex: elCfg.colorHex,
+          element: el,
+          level: tower.level,
         });
         break;
       }
@@ -2489,11 +2513,23 @@ export class GameState {
           y: primary.y,
           radius: stats.radius,
           colorHex: elCfg.colorHex,
+          element: el,
+          level: tower.level,
         });
         break;
       }
       case 'electric': {
         const p = elBal.electric;
+        this.vfxQueue.push({
+          type: 'ring_burst',
+          style: 'sigil',
+          x: primary.x,
+          y: primary.y,
+          radius: Math.max(58, stats.radius || 75),
+          colorHex: elCfg.colorHex,
+          element: 'electric',
+          level: tower.level,
+        });
         const seen=new Set<number>();
         const arc=(curr:EnemyInstance,power:number,hop:number)=>{
           if(curr.dead)return;
@@ -2528,6 +2564,8 @@ export class GameState {
           y: primary.y,
           radius: stats.radius,
           colorHex: elCfg.colorHex,
+          element: el,
+          level: tower.level,
         });
         break;
       }
@@ -2546,6 +2584,8 @@ export class GameState {
           y: primary.y,
           radius: stats.radius,
           colorHex: elCfg.colorHex,
+          element: el,
+          level: tower.level,
         });
         break;
       }
@@ -3148,6 +3188,11 @@ export class GameState {
       enemy.animTimer = 0.18;
     }
     enemy.lastHitElement = opts?.attackElement;
+    const isShieldBlock =
+      !opts?.isDot &&
+      !ignoreArmor &&
+      (opts?.damageType ?? 'physical') === 'physical' &&
+      (enemy.configId === 'shield-goblin' || enemy.role === 2 || enemy.armor >= 0.42);
     this.vfxQueue.push({
       type: 'unit_hit',
       uid: enemy.uid,
@@ -3160,6 +3205,8 @@ export class GameState {
       frozen: enemy.freezeTimer > 0,
       element: opts?.attackElement,
       isDot: opts?.isDot,
+      blocked: isShieldBlock,
+      armorShred: enemy.armorShredTimer > 0 && enemy.armorShredAmount > 0,
     });
 
     const isCritOrKey =

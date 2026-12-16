@@ -44,7 +44,11 @@ function compileFile(relPath) {
 
 for (const f of [
   'config/GameTypes.ts',
+  'config/ConfigStore.ts',
+  'config/TowerVisualConfig.ts',
   'view/effects/ParticleSystem2D.ts',
+  'view/effects/VfxManager.ts',
+  'view/effects/MatrixEffectSystem.ts',
   'view/effects/GroundEffectSystem.ts',
   'view/effects/StatusEffectSystem.ts',
   'view/effects/CameraFeedback.ts',
@@ -76,6 +80,8 @@ Module._load = function (request, parent, isMain) {
 };
 
 const { ParticleSystem2D, PARTICLE_BUDGET } = require(path.join(outDir, 'view/effects/ParticleSystem2D.js'));
+const { VfxManager, VFX_PARTICLE_BUDGET, GROUND_PERSPECTIVE_Y } = require(path.join(outDir, 'view/effects/VfxManager.js'));
+const { MatrixEffectSystem, MATRIX_PALETTES, MATRIX_PARTICLE_BUDGET, MATRIX_PERSP_Y } = require(path.join(outDir, 'view/effects/MatrixEffectSystem.js'));
 const { GroundEffectSystem, DECAL_BUDGET } = require(path.join(outDir, 'view/effects/GroundEffectSystem.js'));
 const { getPrioritizedStatuses } = require(path.join(outDir, 'view/effects/StatusEffectSystem.js'));
 const { CameraFeedback } = require(path.join(outDir, 'view/effects/CameraFeedback.js'));
@@ -190,6 +196,63 @@ const gfx = new Graphics();
     frenzy: true,
   });
   assert.deepEqual(tags, ['freeze', 'stun', 'slow']);
+}
+
+// 7. VfxManager mobile particle cap (<= 280), 2.5D ground perspective, core-priority reclamation & auto FPS degrade
+{
+  const vm = new VfxManager();
+  assert.ok(GROUND_PERSPECTIVE_Y >= 0.74 && GROUND_PERSPECTIVE_Y <= 0.80, '2.5D ground ellipse ratio must be 0.75~0.80');
+  assert.ok(VFX_PARTICLE_BUDGET.high <= 300 && VFX_PARTICLE_BUDGET.high >= 250, 'High mobile budget capped in 250~300');
+  vm.beginFrame(1 / 60, 'high');
+  for (let i = 0; i < 400; i++) {
+    vm.emitElementImpact(100, 100, 'fire', 5, 60);
+  }
+  const st = vm.getStats();
+  assert.ok(st.particles <= VFX_PARTICLE_BUDGET.high, 'Active particles must never exceed mobile budget');
+  // Core parry clash, DeepSeek dash, Doubao frost, Superweapon release, Boss telegraph
+  vm.emitUnitHit(200, 200, { isCrit: false, blocked: true });
+  vm.emitDeepSeekDash({ x: 100, y: 100 }, { x: 240, y: 180 }, 90);
+  vm.emitDoubaoFrostBurst(220, 220, 80);
+  vm.emitSuperweaponRelease('nuke', 300, 300, 5);
+  vm.emitBossTelegraph(320, 320, 120, true);
+  vm.updateAndDrawGround(gfx, 0.016);
+  vm.updateAndDrawForeground(gfx, 0.016);
+  assert.ok(vm.getStats().rings > 0 && vm.getStats().clashes > 0, 'Pooled rings and parry clashes active');
+  // Simulate FPS drop (< 30 FPS) -> auto-degrades to low tier
+  for (let f = 0; f < 40; f++) vm.beginFrame(0.05, 'high');
+  assert.equal(vm.getEffectiveTier(), 'low', 'Low FPS must auto-degrade VFX quality tier');
+  vm.reset();
+  assert.equal(vm.getStats().particles, 0);
+}
+
+// 8. MatrixEffectSystem: 3-layer dark inversion, 5-element physics pools, 1.0~3.5s persistent fields & forked lightning 0.08s afterimage
+{
+  const ms = new MatrixEffectSystem();
+  assert.ok(MATRIX_PERSP_Y >= 0.72 && MATRIX_PERSP_Y <= 0.78, 'Matrix ritual array 2.5D perspective must be 0.72~0.78');
+  assert.equal(MATRIX_PALETTES.dark.invertCore, true, 'Dark matrix must use inverted pitch-black void core');
+  assert.ok(MATRIX_PALETTES.dark.coreRgb[0] < 20 && MATRIX_PALETTES.dark.brightRgb[0] > 230, 'Dark core black + bright magenta rim');
+  assert.equal(MATRIX_PALETTES.fire.invertCore, false);
+
+  for (const el of ['fire', 'ice', 'electric', 'poison', 'dark']) {
+    ms.emitMatrixImpact(120, 200, 300, 400, el, 5, 65, 95, 'high');
+  }
+  const st0 = ms.getStats();
+  assert.equal(st0.fields, 5, 'All 5 element impacts spawn distinct persistent fields');
+  assert.ok(st0.particles <= MATRIX_PARTICLE_BUDGET.high, 'Matrix particles respect mobile high budget');
+  assert.ok(st0.waves >= 5, 'Dual staggered shockwaves active');
+
+  // Verify 1.0s (Lv1) expires before 2.0s while Lv5 (3.5s) persists through 2.0s!
+  ms.reset();
+  ms.emitMatrixImpact(100, 100, 200, 200, 'fire', 1, 50, 75, 'high');
+  ms.emitMatrixImpact(300, 300, 500, 500, 'ice', 5, 70, 105, 'high');
+  ms.spawnForkedLightning(100, 100, 240, 220, 'electric', 3.5, 0.2);
+  ms.updateAndDrawGround(gfx, 1.25, [], (x, y) => ({ x, y }), 'high');
+  ms.updateAndDrawForeground(gfx, 0.24, 'high'); // 0.24s < 0.20 + 0.08 afterimage -> still in 0.08s afterimage!
+  assert.equal(ms.getStats().fields, 1, 'Lv1 1.0s field expired at 1.25s while Lv5 3.5s field persists');
+  assert.equal(ms.getStats().bolts, 1, 'Electric bolt stays visible during 0.08s afterimage decay');
+  ms.updateAndDrawForeground(gfx, 0.08, 'high');
+  assert.equal(ms.getStats().bolts, 0, 'Electric bolt clears cleanly after 0.08s afterimage ends');
+  ms.reset();
 }
 
 fs.rmSync(outDir, { recursive: true, force: true });

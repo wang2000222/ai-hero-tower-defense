@@ -402,7 +402,7 @@ function spawnNormalEnemy(state, x = 400, y = 600, hp = 500) {
   const tower = state.towers.find((t) => t.slotId === slot.id);
   tower.isPrismMain = true;
   spawnNormalEnemy(state, tower.x + 80, tower.y + 40, 1000);
-  tower.attackTimer = 0.08; // 0.08s BEFORE projectile launches!
+  tower.attackTimer = 0.025; // 0.025s BEFORE projectile launches (inside Lv.1 0.06s preChargeSec window)!
   renderer.render(state, { type: 'normal' }, null, 0.016);
   const preState = renderer.towerAnim.getState(slot.id);
   assert.ok(preState.preCharge > 0.45, `P0-3 Pre-charge must rise BEFORE launch, got ${preState.preCharge.toFixed(3)}`);

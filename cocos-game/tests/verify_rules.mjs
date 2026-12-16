@@ -326,6 +326,8 @@ ConfigStore.apply(loadDefaultBundle());
   }
   const q=new QualityController();
   for(let i=0;i<30;i++)q.sample(1/25);
+  assert.ok(!q.reduced);
+  for(let i=0;i<60;i++)q.sample(1/25);
   assert.ok(q.reduced);
   for(let i=0;i<320;i++)q.sample(1/60);
   assert.ok(!q.reduced);q.sample(.02,'low');assert.ok(q.reduced);

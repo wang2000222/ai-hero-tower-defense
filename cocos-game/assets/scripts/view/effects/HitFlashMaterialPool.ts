@@ -1,7 +1,7 @@
 import {
   Color,
+  dynamicAtlasManager,
   EffectAsset,
-  ImageAsset,
   Material,
   Rect,
   resources,
@@ -20,16 +20,15 @@ const QUANTIZED_LEVELS = [0.22, 0.42, 0.62, 0.82, 0.96] as const;
  * - In Cocos Creator 3.8.8 editor / release builds, loads `effects/sprite-hit-flash`
  *   and shares 5 quantized Material buckets across all monsters (zero per-unit allocation).
  * - In preview.mjs web-mobile builds where custom `.effect` isn't precompiled into the
- *   static bundle, lazily caches ONE pure-white silhouette Texture2D per source texture
- *   so an overlay Sprite renders the exact mathematical equivalent of
- *   `mix(o.rgb, vec3(1.0), flashStrength)` while preserving transparency & silhouette.
+ *   static bundle, lazily caches ONE cropped pure-white silhouette SpriteFrame per source
+ *   frame cell (packable into Dynamic Atlas, cleanly destroyed on clearWhiteCache/dispose).
  */
 export class HitFlashMaterialPool {
   private effectAsset: EffectAsset | null = null;
   private loading = false;
   private readonly sharedMaterials: (Material | null)[] = QUANTIZED_LEVELS.map(() => null);
-  private readonly whiteTextures = new WeakMap<object, Texture2D>();
-  private readonly whiteFrames = new WeakMap<SpriteFrame, SpriteFrame>();
+  private readonly ownedWhiteTextures: Texture2D[] = [];
+  private readonly whiteFrames = new Map<SpriteFrame, SpriteFrame>();
 
   public preload(): void {
     if (this.loading || this.effectAsset) return;
@@ -75,58 +74,80 @@ export class HitFlashMaterialPool {
   }
 
   /**
-   * Lazily builds and caches a pure-white silhouette SpriteFrame preserving exact
-   * alpha channel and rect UV of the source SpriteFrame. Zero per-monster allocation.
+   * Lazily builds and caches a cropped pure-white silhouette SpriteFrame for only the
+   * active source frame cell so it packs cleanly into the Dynamic Atlas and frees on exit.
    */
   public getWhiteSilhouetteFrame(source: SpriteFrame | null): SpriteFrame | null {
     if (!source) return null;
     const cached = this.whiteFrames.get(source);
-    if (cached) return cached;
-
-    const tex = source.texture as Texture2D | null;
-    if (!tex) return source;
-    let whiteTex = this.whiteTextures.get(tex as unknown as object);
-    if (!whiteTex) {
-      whiteTex = this.buildWhiteTexture(tex);
-      if (whiteTex) {
-        this.whiteTextures.set(tex as unknown as object, whiteTex);
-      }
+    if (cached && (cached.texture as Texture2D | null)?.isValid) {
+      return cached;
     }
-    if (!whiteTex) return source;
+
+    const orig = (source as unknown as { original?: { _texture?: Texture2D; _x?: number; _y?: number } }).original;
+    const rawTex = (orig?._texture ?? source.texture) as Texture2D | null;
+    if (!rawTex) return source;
+
+    const r = source.rect;
+    const sx = orig?._texture ? (orig._x ?? 0) : r.x;
+    const sy = orig?._texture ? (orig._y ?? 0) : r.y;
+    const sw = Math.max(1, Math.round(r.width));
+    const sh = Math.max(1, Math.round(r.height));
+    const built = this.buildWhiteCellTexture(rawTex, sx, sy, sw, sh);
+    if (!built) return source;
 
     const wf = new SpriteFrame();
-    const r = source.rect;
-    const orig = source.originalSize;
+    wf.packable = true;
     wf.reset({
-      texture: whiteTex,
-      rect: new Rect(r.x, r.y, r.width, r.height),
-      originalSize: new Size(orig.width, orig.height),
+      texture: built.tex,
+      rect: new Rect(0, 0, built.dw, built.dh),
+      originalSize: new Size(sw, sh),
     });
     this.whiteFrames.set(source, wf);
     return wf;
   }
 
-  private buildWhiteTexture(tex: Texture2D): Texture2D | undefined {
+  private buildWhiteCellTexture(
+    rawTex: Texture2D,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+  ): { tex: Texture2D; dw: number; dh: number } | undefined {
     if (typeof document === 'undefined') return undefined;
-    const imgAsset = (tex as unknown as { image?: { data?: HTMLImageElement | HTMLCanvasElement } }).image;
-    const raw = imgAsset?.data;
-    if (!raw || !tex.width || !tex.height) return undefined;
-    const w = tex.width;
-    const h = tex.height;
+    const texWrap = rawTex as unknown as {
+      image?: { data?: CanvasImageSource; _nativeAsset?: CanvasImageSource };
+      getHtmlElementObj?: () => CanvasImageSource | null;
+    };
+    const raw = texWrap.getHtmlElementObj?.() ?? texWrap.image?.data ?? texWrap.image?._nativeAsset;
+    if (!raw || !rawTex.width || !rawTex.height) return undefined;
+
+    const maxSide = Math.max(sw, sh);
+    const scale = maxSide > 256 ? 256 / maxSide : 1;
+    const dw = Math.max(1, Math.round(sw * scale));
+    const dh = Math.max(1, Math.round(sh * scale));
+
     const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = dw;
+    canvas.height = dh;
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
     try {
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(raw as CanvasImageSource, 0, 0, w, h);
+      ctx.clearRect(0, 0, dw, dh);
+      ctx.drawImage(raw, sx, sy, sw, sh, 0, 0, dw, dh);
       ctx.globalCompositeOperation = 'source-in';
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(0, 0, dw, dh);
+      const data = ctx.getImageData(0, 0, dw, dh).data;
       const outTex = new Texture2D();
-      outTex.image = new ImageAsset(canvas);
-      return outTex;
+      outTex.reset({
+        width: dw,
+        height: dh,
+        format: Texture2D.PixelFormat.RGBA8888,
+      });
+      outTex.uploadData(new Uint8Array(data.buffer));
+      this.ownedWhiteTextures.push(outTex);
+      return { tex: outTex, dw, dh };
     } catch {
       return undefined;
     }
@@ -177,7 +198,24 @@ export class HitFlashMaterialPool {
     }
   }
 
+  public clearWhiteCache(): void {
+    for (const wf of this.whiteFrames.values()) {
+      try {
+        dynamicAtlasManager?.deleteAtlasSpriteFrame?.(wf);
+      } catch {
+        // ignore if not packed
+      }
+      wf.destroy();
+    }
+    this.whiteFrames.clear();
+    for (const tex of this.ownedWhiteTextures) {
+      if (tex?.isValid) tex.destroy();
+    }
+    this.ownedWhiteTextures.length = 0;
+  }
+
   public dispose(): void {
+    this.clearWhiteCache();
     for (let i = 0; i < this.sharedMaterials.length; i++) {
       this.sharedMaterials[i]?.destroy();
       this.sharedMaterials[i] = null;

@@ -24,15 +24,34 @@ export class LandscapeLife {
   private stage=0;
   private animals:Grazer[]=[];
   private animalPool:Sprite[]=[];
+  private inkHolder:Node;
+  private fgInkHolder:Node;
   private ink:Graphics;
   private fgInk:Graphics;
-  constructor(private root:Node,fgRoot:Node,private art:Map<string,SpriteFrame>,private scale:number,center:number){
+  constructor(private root:Node,private fgRoot:Node,private art:Map<string,SpriteFrame>,private scale:number,center:number){
     root.setPosition(-526*scale,center+747*scale,0);
     root.setScale(scale,scale,1);
-    this.ink=root.addComponent(Graphics);
+    this.inkHolder=createUINode('InkHolder',1052,1494);
+    root.addChild(this.inkHolder);
+    this.ink=this.createInkGfx(this.inkHolder,'GroundInkGfx');
     fgRoot.setPosition(-526*scale,center+747*scale,0);
     fgRoot.setScale(scale,scale,1);
-    this.fgInk=fgRoot.addComponent(Graphics);
+    this.fgInkHolder=createUINode('FgInkHolder',1052,1494);
+    fgRoot.addChild(this.fgInkHolder);
+    this.fgInk=this.createInkGfx(this.fgInkHolder,'FgInkGfx');
+  }
+
+  private createInkGfx(parent:Node,name:string):Graphics{
+    const n=createUINode(name,1052,1494);
+    parent.addChild(n);
+    return n.addComponent(Graphics);
+  }
+
+  public releaseGpuBuffers():void{
+    if(this.ink?.node?.isValid){this.ink.clear();this.ink.node.destroy();}
+    if(this.fgInk?.node?.isValid){this.fgInk.clear();this.fgInk.node.destroy();}
+    this.ink=this.createInkGfx(this.inkHolder,'GroundInkGfx');
+    this.fgInk=this.createInkGfx(this.fgInkHolder,'FgInkGfx');
   }
 
   startleNear(mx: number, my: number, radius: number): void {

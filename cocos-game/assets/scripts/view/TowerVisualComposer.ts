@@ -19,9 +19,9 @@ export interface ComposerTowerView {
   facilitySprite: Sprite;
   partPivot?: Node;
   partSprite?: Sprite;
-  backModuleGfx: Graphics;
-  frontModuleGfx: Graphics;
-  overlayGfx: Graphics;
+  backModuleGfx?: Graphics;
+  frontModuleGfx?: Graphics;
+  overlayGfx?: Graphics;
 }
 
 function parseHex(hex: string, alpha: number = 255): Color {
@@ -92,6 +92,7 @@ export class TowerVisualComposer {
     padRadius: number,
     isSelected: boolean,
     clock: number,
+    skipMatrixArray: boolean = false,
   ): void {
     const drawTuft = (tx: number, ty: number, scale: number, col: Color) => {
       floorGfx.fillColor = col;
@@ -120,16 +121,18 @@ export class TowerVisualComposer {
     const evo = LEVEL_EVOLUTION_CONFIG[spec.level];
     const subCfg = SUBCLASS_MODULES[spec.subClass];
 
-    // Elemental Matrix always anchors a themed ground ritual array scaled by subClass & level
+    // Elemental Matrix ritual array is handled by MatrixEffectSystem when attached
     if (spec.baseType === 'ELEMENT_MATRIX') {
-      this.drawElementGroundArray(
-        floorGfx,
-        getElementTheme(spec.themeId),
-        screenPos,
-        padRadius * subCfg.groundRadiusScale,
-        spec.level,
-        clock,
-      );
+      if (!skipMatrixArray) {
+        this.drawElementGroundArray(
+          floorGfx,
+          getElementTheme(spec.themeId),
+          screenPos,
+          padRadius * subCfg.groundRadiusScale,
+          spec.level,
+          clock,
+        );
+      }
     } else if (evo.groundSigil) {
       const sigilCol =
         spec.baseType === 'PRISM'
@@ -152,27 +155,54 @@ export class TowerVisualComposer {
       floorGfx.stroke();
     }
 
-    // Superweapon ground circular charge progress arc
+    // Superweapon ground 2.5D circular charge progress arc (Charging -> Ready)
     if (spec.baseType === 'SUPER_WEAPON') {
       const maxCd = Math.max(1, state.towerStats(tower).cooldown);
       const progress = Math.max(0, Math.min(1, 1 - state.superweaponCooldown / maxCd));
-      const swCol = progress >= 1 ? new Color(255, 218, 92, 225) : new Color(138, 220, 255, 175);
-      floorGfx.strokeColor = new Color(36, 28, 20, 140);
-      floorGfx.lineWidth = 3.6;
-      floorGfx.ellipse(screenPos.x, screenPos.y - 1, padRadius, padRadius * 0.7);
+      const ready = progress >= 0.999;
+      const rx = padRadius * 1.06;
+      const ry = rx * 0.76;
+      const swTheme =
+        state.activeSuperweapon === 'nuke'
+          ? new Color(255, 136, 52, 255)
+          : state.activeSuperweapon === 'mind_control'
+            ? new Color(214, 114, 255, 255)
+            : new Color(98, 238, 255, 255);
+      const swCol = ready ? new Color(255, 224, 96, 245) : swTheme;
+
+      // Dark backing track
+      floorGfx.strokeColor = new Color(24, 18, 16, 170);
+      floorGfx.lineWidth = 4.6;
+      floorGfx.ellipse(screenPos.x, screenPos.y - 1, rx, ry);
       floorGfx.stroke();
-      const steps = Math.max(2, Math.round(progress * 24));
+
+      // Active charge arc + bright leading energy spark bead
+      const steps = Math.max(2, Math.round(progress * 28));
       if (steps > 1 && progress > 0.02) {
-        floorGfx.strokeColor = swCol;
-        floorGfx.lineWidth = 2.4;
+        floorGfx.strokeColor = new Color(swCol.r, swCol.g, swCol.b, ready ? 245 : 215);
+        floorGfx.lineWidth = ready ? 3.2 : 2.6;
+        let lastX = screenPos.x;
+        let lastY = screenPos.y - 1 + ry;
         for (let k = 0; k <= steps; k++) {
-          const ang = Math.PI * 0.5 - (k / 24) * Math.PI * 2;
-          const ax = screenPos.x + Math.cos(ang) * padRadius;
-          const ay = screenPos.y - 1 + Math.sin(ang) * padRadius * 0.7;
-          if (k === 0) floorGfx.moveTo(ax, ay);
-          else floorGfx.lineTo(ax, ay);
+          const ang = Math.PI * 0.5 - (k / 28) * Math.PI * 2;
+          lastX = screenPos.x + Math.cos(ang) * rx;
+          lastY = screenPos.y - 1 + Math.sin(ang) * ry;
+          if (k === 0) floorGfx.moveTo(lastX, lastY);
+          else floorGfx.lineTo(lastX, lastY);
         }
         floorGfx.stroke();
+        // Leading spark bead while charging; 4 cardinal sparks when ready
+        if (!ready) {
+          floorGfx.fillColor = new Color(255, 252, 232, 245);
+          floorGfx.circle(lastX, lastY, 3.2);
+          floorGfx.fill();
+        } else {
+          const pulse = 0.5 + 0.5 * Math.sin(clock * 6.5);
+          floorGfx.strokeColor = new Color(255, 248, 200, Math.round(145 + 95 * pulse));
+          floorGfx.lineWidth = 1.6;
+          floorGfx.ellipse(screenPos.x, screenPos.y - 1, rx * (1.06 + pulse * 0.08), ry * (1.06 + pulse * 0.08));
+          floorGfx.stroke();
+        }
       }
     }
 
@@ -210,31 +240,39 @@ export class TowerVisualComposer {
     level: number,
     clock: number,
   ): void {
-    const rx = baseRadius * 1.12;
-    const ry = baseRadius * 0.78;
-    const col = parseHex(theme.primaryHex, 105 + level * 14);
-    const hiCol = parseHex(theme.highlightHex, 95 + level * 18);
+    const lv = Math.max(1, Math.min(5, level));
+    const rx = baseRadius * (1.06 + (lv - 1) * 0.05);
+    const ry = rx * 0.76; // Strict 2.5D top-down ground ellipse
+    const darkCol = parseHex(theme.primaryHex, 65 + lv * 10);
+    const col = parseHex(theme.primaryHex, 118 + lv * 18);
+    const hiCol = parseHex(theme.highlightHex, 115 + lv * 22);
+    const rot = clock * (0.42 + lv * 0.14);
 
-    // Outer ground ring (subtle at Lv.1, full dual counter-rotating array at Lv.5)
-    g.strokeColor = col;
-    g.lineWidth = level >= 4 ? 1.8 : 1.3;
+    // Outer stepped-ramp 2.5D ground ring (dark halo + bright rim)
+    g.strokeColor = new Color(Math.round(darkCol.r * 0.35), Math.round(darkCol.g * 0.35), Math.round(darkCol.b * 0.35), 140 + lv * 12);
+    g.lineWidth = lv >= 4 ? 3.8 : 2.8;
     g.ellipse(p.x, p.y - 1, rx, ry);
     g.stroke();
 
-    if (level >= 2) {
+    g.strokeColor = col;
+    g.lineWidth = lv >= 4 ? 1.9 : 1.4;
+    g.ellipse(p.x, p.y - 1, rx, ry);
+    g.stroke();
+
+    // Lv.2+: inner secondary ritual ring
+    if (lv >= 2) {
       g.strokeColor = hiCol;
-      g.lineWidth = 1.1;
-      g.ellipse(p.x, p.y - 1, rx * 0.84, ry * 0.84);
+      g.lineWidth = 1.25;
+      g.ellipse(p.x, p.y - 1, rx * 0.8, ry * 0.8);
       g.stroke();
     }
 
-    const rot = clock * (level >= 5 ? 0.95 : 0.45);
+    // Element-specific geometric rune pattern scaling with level
     const pat = theme.groundPattern;
     g.strokeColor = col;
-    g.lineWidth = 1.3;
-
+    g.lineWidth = 1.35;
     if (pat === 'hex_frost' || pat === 'solar_rune') {
-      const sides = pat === 'hex_frost' ? 6 : 4;
+      const sides = pat === 'hex_frost' ? 6 : lv >= 3 ? 6 : 4;
       for (let i = 0; i < sides; i++) {
         const a0 = rot + (i * Math.PI * 2) / sides;
         const a1 = a0 + (Math.PI * 4) / sides;
@@ -243,37 +281,53 @@ export class TowerVisualComposer {
       }
       g.stroke();
     } else if (pat === 'coil_grid' || pat === 'wind_spiral') {
-      for (let i = 0; i < 6; i++) {
-        const a0 = rot + (i * Math.PI) / 3;
-        g.moveTo(p.x + Math.cos(a0) * rx * 0.55, p.y - 1 + Math.sin(a0) * ry * 0.55);
+      const spokes = 4 + lv;
+      for (let i = 0; i < spokes; i++) {
+        const a0 = rot + (i * Math.PI * 2) / spokes;
+        g.moveTo(p.x + Math.cos(a0) * rx * 0.52, p.y - 1 + Math.sin(a0) * ry * 0.52);
         g.lineTo(p.x + Math.cos(a0 + 0.35) * rx, p.y - 1 + Math.sin(a0 + 0.35) * ry);
       }
       g.stroke();
     } else {
-      // vine_ring / void_crescent
-      for (let i = 0; i < 4; i++) {
-        const a0 = -rot + (i * Math.PI) / 2;
+      const nodes = 3 + lv;
+      for (let i = 0; i < nodes; i++) {
+        const a0 = -rot + (i * Math.PI * 2) / nodes;
         g.fillColor = hiCol;
-        g.circle(p.x + Math.cos(a0) * rx * 0.92, p.y - 1 + Math.sin(a0) * ry * 0.92, 2.4);
-        g.fill();
+        g.fillRect(p.x + Math.cos(a0) * rx * 0.9 - 1.8, p.y - 1 + Math.sin(a0) * ry * 0.9 - 1.8, 3.6, 3.6);
       }
     }
 
-    // Lv.5 counter-rotating inner rune ring
-    if (level >= 5) {
-      const irx = rx * 1.24;
-      const iry = ry * 1.24;
+    // Lv.4+: counter-rotating outer rune segments + glowing pixel diamond nodes
+    if (lv >= 4) {
+      const orx = rx * 1.16;
+      const ory = orx * 0.76;
+      const segs = lv >= 5 ? 6 : 4;
+      const step = (Math.PI * 2) / segs;
       g.strokeColor = hiCol;
-      g.lineWidth = 1.5;
-      g.ellipse(p.x, p.y - 1, irx, iry);
-      g.stroke();
-      for (let i = 0; i < 6; i++) {
-        const a0 = -rot * 1.35 + (i * Math.PI) / 3;
-        const a1 = a0 + (Math.PI * 2) / 3;
-        g.moveTo(p.x + Math.cos(a0) * irx, p.y - 1 + Math.sin(a0) * iry);
-        g.lineTo(p.x + Math.cos(a1) * irx, p.y - 1 + Math.sin(a1) * iry);
+      g.lineWidth = lv >= 5 ? 1.8 : 1.4;
+      for (let s = 0; s < segs; s++) {
+        const a0 = -rot * 1.25 + s * step;
+        g.moveTo(p.x + Math.cos(a0) * orx, p.y - 1 + Math.sin(a0) * ory);
+        for (let k = 1; k <= 5; k++) {
+          const a = a0 + (step * 0.56 * k) / 5;
+          g.lineTo(p.x + Math.cos(a) * orx, p.y - 1 + Math.sin(a) * ory);
+        }
+        g.stroke();
       }
-      g.stroke();
+      if (lv >= 5) {
+        g.fillColor = new Color(255, 252, 232, 220);
+        for (let i = 0; i < 6; i++) {
+          const a = rot * 1.4 + (i * Math.PI) / 3;
+          const nx = p.x + Math.cos(a) * orx;
+          const ny = p.y - 1 + Math.sin(a) * ory;
+          g.moveTo(nx, ny + 3.2);
+          g.lineTo(nx + 2.5, ny);
+          g.lineTo(nx, ny - 3.2);
+          g.lineTo(nx - 2.5, ny);
+          g.close();
+          g.fill();
+        }
+      }
     }
   }
 
@@ -795,6 +849,7 @@ export class TowerVisualComposer {
     animState: TowerAnimState,
     clock: number,
     hasLayeredArt: boolean,
+    skipMatrixEvolution: boolean = false,
   ): void {
     g.clear();
     const t = clock + animState.idlePhase;
@@ -831,7 +886,9 @@ export class TowerVisualComposer {
     }
 
     if (spec.baseType === 'ELEMENT_MATRIX') {
-      this.drawMatrixEvolutionFx(g, spec, getElementTheme(spec.themeId), evo, animState, t, hasLayeredArt);
+      if (!skipMatrixEvolution) {
+        this.drawMatrixEvolutionFx(g, spec, getElementTheme(spec.themeId), evo, animState, t, hasLayeredArt);
+      }
     } else if (spec.baseType === 'PRISM') {
       this.drawPrismEvolutionFx(g, spec, tower, evo, animState, t, hasLayeredArt);
     } else if (spec.baseType === 'BARRACKS') {
@@ -859,18 +916,76 @@ export class TowerVisualComposer {
     const hi = parseHex(el.highlightHex, 255);
     const pulse = 0.5 + 0.5 * Math.sin(t * 4.0);
 
-    // Soft core breathing halo
-    g.fillColor = new Color(col.r, col.g, col.b, Math.round(Math.min(180, evo.auraAlpha * 0.55 + pulse * 22 + charge * 70 + recoilFlash * 75)));
-    g.circle(0, cy, (9 + spec.level * 0.7) * (1.25 + recoilFlash * 0.35));
+    // Soft core breathing halo + pixelfx crisp 4-point hot glint
+    g.fillColor = new Color(col.r, col.g, col.b, Math.round(Math.min(185, evo.auraAlpha * 0.58 + pulse * 24 + charge * 75 + recoilFlash * 80)));
+    g.circle(0, cy, (8.5 + spec.level * 0.85) * (1.2 + recoilFlash * 0.38));
     g.fill();
+    if (spec.level >= 2 || charge > 0.08 || recoilFlash > 0) {
+      const starR = 5.5 + spec.level * 1.3 + charge * 7 + recoilFlash * 9;
+      g.strokeColor = new Color(255, 252, 240, Math.round(125 + pulse * 65 + charge * 65));
+      g.lineWidth = 1.5;
+      g.moveTo(-starR, cy);
+      g.lineTo(starR, cy);
+      g.moveTo(0, cy - starR * 0.85);
+      g.lineTo(0, cy + starR * 0.85);
+      g.stroke();
+    }
 
-    // Soft rising elemental motes around hand-painted crystal core
-    for (let m = 0; m < Math.min(4, spec.level); m++) {
-      const u = (t * 0.55 + m * 0.25) % 1;
-      const mx = Math.sin(t * 2.2 + m * 1.9) * 11;
-      g.fillColor = new Color(hi.r, hi.g, hi.b, Math.round(Math.sin(u * Math.PI) * 175));
-      g.circle(mx, cy - 8 + u * 24, 1.5);
-      g.fill();
+    // Pillar-to-core energy conduits / jagged arcs (scaling across Lv.1~5)
+    const pillarAnchors: readonly [number, number][] = [
+      [-15, -6],
+      [15, -6],
+      [-12, 8],
+      [12, 8],
+    ];
+    const activeConduits = spec.level >= 4 ? 4 : spec.level >= 2 ? 2 : charge > 0.15 ? 2 : 0;
+    const arcStep = Math.floor(t * 10);
+    for (let pi = 0; pi < activeConduits; pi++) {
+      const [px, py] = pillarAnchors[pi];
+      const midX = (px * 0.5) + Math.sin(arcStep * 3.1 + pi * 2.4) * (el.weatherKind === 'thundercloud' ? 5.5 : 2.2);
+      const midY = (py + cy) * 0.5 + Math.cos(arcStep * 2.7 + pi) * 2.2;
+      g.strokeColor = new Color(col.r, col.g, col.b, Math.round(92 + spec.level * 18 + charge * 85));
+      g.lineWidth = el.weatherKind === 'thundercloud' ? 2.2 : 1.5;
+      g.moveTo(px, py);
+      g.lineTo(midX, midY);
+      g.lineTo(0, cy);
+      g.stroke();
+      if (spec.level >= 3 || charge > 0.25) {
+        g.strokeColor = new Color(hi.r, hi.g, hi.b, Math.round(135 + pulse * 75 + charge * 45));
+        g.lineWidth = 0.9;
+        g.moveTo(px, py);
+        g.lineTo(midX, midY);
+        g.lineTo(0, cy);
+        g.stroke();
+      }
+    }
+
+    // Crisp rising pixelfx elemental motes scaling Lv.1 -> Lv.5
+    const moteCount = Math.min(7, 1 + spec.level);
+    for (let m = 0; m < moteCount; m++) {
+      const u = (t * (0.52 + spec.level * 0.08) + m / moteCount) % 1;
+      const mx = Math.sin(t * 2.3 + m * 1.9) * (9 + spec.level * 1.4);
+      const my = cy - 9 + u * (22 + spec.level * 3);
+      const ma = Math.round(Math.sin(u * Math.PI) * 215);
+      if (el.weatherKind === 'toxic_mist') {
+        g.strokeColor = new Color(hi.r, hi.g, hi.b, ma);
+        g.lineWidth = 1.2;
+        g.circle(mx, my, 1.5 + u * 1.4);
+        g.stroke();
+      } else if (el.weatherKind === 'blizzard') {
+        g.fillColor = new Color(hi.r, hi.g, hi.b, ma);
+        g.moveTo(mx, my + 2.4);
+        g.lineTo(mx + 1.8, my);
+        g.lineTo(mx, my - 2.4);
+        g.lineTo(mx - 1.8, my);
+        g.close();
+        g.fill();
+      } else {
+        g.fillColor = new Color(col.r, col.g, col.b, ma);
+        g.fillRect(mx - 1.8, my - 1.8, 3.6, 3.6);
+        g.fillColor = new Color(255, 250, 232, ma);
+        g.fillRect(mx - 0.8, my - 0.8, 1.6, 1.6);
+      }
     }
 
     // Lv.2+ soft rotating energy ring
@@ -1232,19 +1347,41 @@ export class TowerVisualComposer {
       for (let k = 0; k < 2; k++) drawArc(13, 5.5, -t * ringSpeed * 1.3 + k * Math.PI, Math.PI * 0.65);
     }
 
+    // Lv.4~5 vertical positioning beacon light pillar + rising pixel sparks when Ready
     if (ready && spec.level >= 4) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 4.5);
-      g.fillColor = new Color(themeCol.r, themeCol.g, themeCol.b, Math.round(52 + pulse * 36));
-      g.fillRect(-5.5, coreY, 11, 78);
-      g.fillColor = new Color(255, 248, 220, Math.round(95 + pulse * 55));
-      g.fillRect(-1.8, coreY, 3.6, 82);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4.8);
+      const beamH = spec.level >= 5 ? 116 : 84;
+      const outerW = spec.level >= 5 ? 14 : 11;
+      g.fillColor = new Color(themeCol.r, themeCol.g, themeCol.b, Math.round(48 + pulse * 36));
+      g.fillRect(-outerW * 0.5, coreY, outerW, beamH);
+      g.fillColor = new Color(255, 250, 224, Math.round(115 + pulse * 65));
+      g.fillRect(-2.0, coreY, 4.0, beamH + 6);
+      // Rising beacon pixel glints
+      const moteN = spec.level >= 5 ? 5 : 3;
+      for (let m = 0; m < moteN; m++) {
+        const mu = (t * 1.15 + m / moteN) % 1;
+        const mx = Math.sin(t * 3.2 + m * 2.1) * (outerW * 0.65);
+        const my = coreY + mu * beamH;
+        g.fillColor = new Color(255, 252, 232, Math.round(Math.sin(mu * Math.PI) * 235));
+        g.fillRect(mx - 1.5, my - 1.5, 3.0, 3.0);
+      }
     }
 
     if (ready) {
       const u = (t * 0.85) % 1;
-      g.strokeColor = new Color(themeCol.r, themeCol.g, themeCol.b, Math.round((1 - u) * 210));
-      g.lineWidth = 2.2;
-      g.ellipse(0, -18, 20 + u * 26, 9 + u * 12);
+      const rx = 20 + u * 26;
+      g.strokeColor = new Color(themeCol.r, themeCol.g, themeCol.b, Math.round((1 - u) * 220));
+      g.lineWidth = 2.4;
+      g.ellipse(0, -18, rx, rx * 0.76 * 0.55);
+      g.stroke();
+      // Ready 4-point pixel spark crest
+      const cr = 6.5 + 2.5 * Math.sin(t * 7.2);
+      g.strokeColor = new Color(255, 250, 220, 235);
+      g.lineWidth = 1.6;
+      g.moveTo(-cr, coreY);
+      g.lineTo(cr, coreY);
+      g.moveTo(0, coreY - cr);
+      g.lineTo(0, coreY + cr);
       g.stroke();
     }
   }

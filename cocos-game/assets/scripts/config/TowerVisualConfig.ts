@@ -285,16 +285,16 @@ export const TOWER_VISUAL_CONFIG: Record<
     {
       level: 1,
       scale: TOWER_LEVEL_SCALES[0],
-      preChargeSec: 0.06,
+      preChargeSec: 0.10,
       recoilStrength: 0.85,
       idle: {
-        ringCount: 0, ringSpeed: 1.4, satelliteCount: 0, sparkCount: 1, auraAlpha: 62,
+        ringCount: 1, ringSpeed: 1.4, satelliteCount: 0, sparkCount: 2, auraAlpha: 72,
         groundSigil: false, groundLink: false, stoneGlow: true, arcFlash: false,
         brazierSparks: false, goldDust: false, beaconPillar: false, floatingCore: false, orbitRunes: false,
       },
       attack: {
         projectileScale: 1.0, helixTrail: false, beamWidthBonus: 0, linkPulseCount: 0, linkSpiral: false,
-        chromaticEdge: false, refractionGlow: false, runeStampRadius: 0, groundResidue: false, novaBurst: false,
+        chromaticEdge: false, refractionGlow: false, runeStampRadius: 0, groundResidue: true, novaBurst: false,
         meleeSlash: false, chargeGhost: false, blockSparks: false, summonGoldFlash: false, eliteShockwave: false,
       },
       upgrade: { pillarWidth: 28, rippleCount: 1, shakeIntensity: 0, shakeDuration: 0 },
@@ -303,16 +303,16 @@ export const TOWER_VISUAL_CONFIG: Record<
     {
       level: 2,
       scale: TOWER_LEVEL_SCALES[1],
-      preChargeSec: 0.06,
+      preChargeSec: 0.11,
       recoilStrength: 0.95,
       idle: {
-        ringCount: 1, ringSpeed: 1.9, satelliteCount: 0, sparkCount: 2, auraAlpha: 78,
+        ringCount: 1, ringSpeed: 1.9, satelliteCount: 0, sparkCount: 3, auraAlpha: 88,
         groundSigil: false, groundLink: true, stoneGlow: true, arcFlash: false,
         brazierSparks: false, goldDust: false, beaconPillar: false, floatingCore: false, orbitRunes: false,
       },
       attack: {
         projectileScale: 1.08, helixTrail: false, beamWidthBonus: 0, linkPulseCount: 0, linkSpiral: false,
-        chromaticEdge: false, refractionGlow: false, runeStampRadius: 0, groundResidue: false, novaBurst: false,
+        chromaticEdge: false, refractionGlow: false, runeStampRadius: 0, groundResidue: true, novaBurst: false,
         meleeSlash: false, chargeGhost: false, blockSparks: false, summonGoldFlash: false, eliteShockwave: false,
       },
       upgrade: { pillarWidth: 32, rippleCount: 1, shakeIntensity: 0, shakeDuration: 0 },
@@ -321,16 +321,16 @@ export const TOWER_VISUAL_CONFIG: Record<
     {
       level: 3,
       scale: TOWER_LEVEL_SCALES[2],
-      preChargeSec: 0.06,
+      preChargeSec: 0.12,
       recoilStrength: 1.08,
       idle: {
-        ringCount: 2, ringSpeed: 2.4, satelliteCount: 2, sparkCount: 3, auraAlpha: 96,
-        groundSigil: false, groundLink: true, stoneGlow: true, arcFlash: false,
-        brazierSparks: false, goldDust: false, beaconPillar: false, floatingCore: true, orbitRunes: false,
+        ringCount: 2, ringSpeed: 2.4, satelliteCount: 2, sparkCount: 4, auraAlpha: 108,
+        groundSigil: true, groundLink: true, stoneGlow: true, arcFlash: false,
+        brazierSparks: false, goldDust: false, beaconPillar: false, floatingCore: true, orbitRunes: true,
       },
       attack: {
         projectileScale: 1.16, helixTrail: false, beamWidthBonus: 0, linkPulseCount: 0, linkSpiral: false,
-        chromaticEdge: false, refractionGlow: false, runeStampRadius: 22, groundResidue: false, novaBurst: false,
+        chromaticEdge: false, refractionGlow: false, runeStampRadius: 24, groundResidue: true, novaBurst: false,
         meleeSlash: false, chargeGhost: false, blockSparks: false, summonGoldFlash: false, eliteShockwave: false,
       },
       upgrade: { pillarWidth: 36, rippleCount: 2, shakeIntensity: 0, shakeDuration: 0 },
@@ -339,16 +339,16 @@ export const TOWER_VISUAL_CONFIG: Record<
     {
       level: 4,
       scale: TOWER_LEVEL_SCALES[3],
-      preChargeSec: 0.06,
+      preChargeSec: 0.13,
       recoilStrength: 1.18,
       idle: {
-        ringCount: 2, ringSpeed: 2.9, satelliteCount: 3, sparkCount: 4, auraAlpha: 118,
-        groundSigil: false, groundLink: true, stoneGlow: true, arcFlash: true,
+        ringCount: 2, ringSpeed: 2.9, satelliteCount: 3, sparkCount: 5, auraAlpha: 128,
+        groundSigil: true, groundLink: true, stoneGlow: true, arcFlash: true,
         brazierSparks: false, goldDust: false, beaconPillar: false, floatingCore: true, orbitRunes: true,
       },
       attack: {
         projectileScale: 1.24, helixTrail: true, beamWidthBonus: 0, linkPulseCount: 0, linkSpiral: false,
-        chromaticEdge: false, refractionGlow: false, runeStampRadius: 28, groundResidue: true, novaBurst: false,
+        chromaticEdge: false, refractionGlow: false, runeStampRadius: 30, groundResidue: true, novaBurst: false,
         meleeSlash: false, chargeGhost: false, blockSparks: false, summonGoldFlash: false, eliteShockwave: false,
       },
       upgrade: { pillarWidth: 40, rippleCount: 2, shakeIntensity: 0, shakeDuration: 0 },
@@ -357,16 +357,16 @@ export const TOWER_VISUAL_CONFIG: Record<
     {
       level: 5,
       scale: TOWER_LEVEL_SCALES[4],
-      preChargeSec: 0.08,
+      preChargeSec: 0.14,
       recoilStrength: 1.3,
       idle: {
-        ringCount: 2, ringSpeed: 3.5, satelliteCount: 4, sparkCount: 6, auraAlpha: 138,
+        ringCount: 3, ringSpeed: 3.5, satelliteCount: 4, sparkCount: 7, auraAlpha: 148,
         groundSigil: true, groundLink: true, stoneGlow: true, arcFlash: true,
         brazierSparks: false, goldDust: false, beaconPillar: false, floatingCore: true, orbitRunes: true,
       },
       attack: {
         projectileScale: 1.32, helixTrail: true, beamWidthBonus: 0, linkPulseCount: 0, linkSpiral: false,
-        chromaticEdge: false, refractionGlow: false, runeStampRadius: 38, groundResidue: true, novaBurst: true,
+        chromaticEdge: false, refractionGlow: false, runeStampRadius: 40, groundResidue: true, novaBurst: true,
         meleeSlash: false, chargeGhost: false, blockSparks: false, summonGoldFlash: false, eliteShockwave: false,
       },
       upgrade: { pillarWidth: 46, rippleCount: 3, shakeIntensity: 4.8, shakeDuration: 0.18 },

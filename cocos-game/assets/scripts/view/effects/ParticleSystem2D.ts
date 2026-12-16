@@ -24,15 +24,16 @@ interface ParticleSlot {
   shape: ParticleShape;
 }
 
-const POOL_CAPACITY = 500;
+const POOL_CAPACITY = 280;
 export const PARTICLE_BUDGET: Record<QualityTier, number> = {
-  high: 500,
-  medium: 250,
+  high: 280,
+  medium: 180,
   low: 100,
 };
 
 export class ParticleSystem2D {
   private readonly pool: ParticleSlot[];
+  private readonly scratchCol = new Color(255, 255, 255, 255);
   private cursor = 0;
   private activeCount = 0;
   private rngSeed = 1337;
@@ -328,35 +329,66 @@ export class ParticleSystem2D {
       const alpha = Math.round(p.a * (1 - u));
       if (alpha <= 2 || sz <= 0.2) continue;
 
+      const setCol = (r: number, gr: number, b: number, a: number): Color => {
+        this.scratchCol.r = r;
+        this.scratchCol.g = gr;
+        this.scratchCol.b = b;
+        this.scratchCol.a = a;
+        return this.scratchCol;
+      };
+
       if (p.shape === 'spark') {
-        g.strokeColor = new Color(p.r, p.g, p.b, alpha);
-        g.lineWidth = Math.max(1.2, sz * 0.55);
-        g.moveTo(p.x, p.y);
-        g.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
+        const tx = p.x - p.vx * 0.046;
+        const ty = p.y - p.vy * 0.046;
+        g.strokeColor = setCol(Math.round(p.r * 0.45), Math.round(p.g * 0.4), Math.round(p.b * 0.45), Math.round(alpha * 0.78));
+        g.lineWidth = Math.max(2.0, sz * 0.85);
+        g.moveTo(tx, ty);
+        g.lineTo(p.x, p.y);
+        g.stroke();
+        g.strokeColor = setCol(p.r, p.g, p.b, alpha);
+        g.lineWidth = Math.max(1.1, sz * 0.45);
+        g.moveTo(tx, ty);
+        g.lineTo(p.x, p.y);
         g.stroke();
       } else if (p.shape === 'shard') {
-        g.fillColor = new Color(p.r, p.g, p.b, alpha);
-        g.moveTo(p.x, p.y + sz * 1.1);
-        g.lineTo(p.x + sz * 0.7, p.y);
-        g.lineTo(p.x, p.y - sz * 1.1);
-        g.lineTo(p.x - sz * 0.7, p.y);
+        g.fillColor = setCol(Math.round(p.r * 0.4), Math.round(p.g * 0.45), Math.round(p.b * 0.55), Math.round(alpha * 0.88));
+        g.moveTo(p.x, p.y + sz * 1.2);
+        g.lineTo(p.x + sz * 0.8, p.y);
+        g.lineTo(p.x, p.y - sz * 1.2);
+        g.lineTo(p.x - sz * 0.8, p.y);
         g.close();
         g.fill();
-      } else if (p.shape === 'debris') {
-        g.fillColor = new Color(p.r, p.g, p.b, alpha);
-        g.fillRect(p.x - sz * 0.5, p.y - sz * 0.4, sz, sz * 0.8);
+        g.fillColor = setCol(p.r, p.g, p.b, alpha);
+        g.moveTo(p.x, p.y + sz * 0.82);
+        g.lineTo(p.x + sz * 0.5, p.y);
+        g.lineTo(p.x, p.y - sz * 0.82);
+        g.lineTo(p.x - sz * 0.5, p.y);
+        g.close();
+        g.fill();
+      } else if (p.shape === 'debris' || p.shape === 'ember') {
+        g.fillColor = setCol(Math.round(p.r * 0.42), Math.round(p.g * 0.32), Math.round(p.b * 0.25), Math.round(alpha * 0.85));
+        g.fillRect(p.x - sz * 0.62, p.y - sz * 0.52, sz * 1.24, sz * 1.04);
+        g.fillColor = setCol(p.r, p.g, p.b, alpha);
+        g.fillRect(p.x - sz * 0.42, p.y - sz * 0.34, sz * 0.84, sz * 0.68);
+        if (p.shape === 'ember') {
+          g.fillColor = setCol(255, 248, 212, alpha);
+          g.fillRect(p.x - sz * 0.2, p.y - sz * 0.2, sz * 0.4, sz * 0.4);
+        }
       } else if (p.shape === 'bubble') {
-        g.strokeColor = new Color(p.r, p.g, p.b, alpha);
+        g.strokeColor = setCol(p.r, p.g, p.b, alpha);
         g.lineWidth = 1.4;
         g.circle(p.x, p.y, sz * 0.55);
         g.stroke();
+        g.fillColor = setCol(240, 255, 224, alpha);
+        g.circle(p.x - sz * 0.16, p.y + sz * 0.16, Math.max(0.7, sz * 0.16));
+        g.fill();
       } else if (p.shape === 'ring') {
-        g.strokeColor = new Color(p.r, p.g, p.b, alpha);
+        g.strokeColor = setCol(p.r, p.g, p.b, alpha);
         g.lineWidth = 2.0;
-        g.circle(p.x, p.y, sz);
+        g.ellipse(p.x, p.y, sz, sz * 0.76);
         g.stroke();
       } else {
-        g.fillColor = new Color(p.r, p.g, p.b, alpha);
+        g.fillColor = setCol(p.r, p.g, p.b, alpha);
         g.circle(p.x, p.y, sz * 0.55);
         g.fill();
       }

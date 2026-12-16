@@ -119,6 +119,7 @@ export interface LevelConfig {
   daily?:number;
   stage?: number;
   difficulty?: number;
+  element?: ElementType;
   id: string;
   name: string;
   subtitle: string;
@@ -768,6 +769,30 @@ export type VfxEvent =
       frozen: boolean;
       element?: ElementType | 'prism';
       isDot?: boolean;
+      blocked?: boolean;
+      armorShred?: boolean;
+    }
+  | {
+      type: 'hero_dash';
+      heroId: HeroId;
+      fromX: number;
+      fromY: number;
+      toX: number;
+      toY: number;
+      radius: number;
+    }
+  | {
+      type: 'shield_deflect';
+      x: number;
+      y: number;
+      armorShred?: boolean;
+    }
+  | {
+      type: 'boss_skill';
+      x: number;
+      y: number;
+      radius: number;
+      isSlam?: boolean;
     }
   | {
       type: 'unit_death';

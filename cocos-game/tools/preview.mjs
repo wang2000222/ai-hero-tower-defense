@@ -30,8 +30,19 @@ function boot(cc,modules,keys){
   const frames=new Map();
   const raw=Object.create(cc);
   const loadImage=key=>{
-    const file='raw/'+key+((key.endsWith('/meadow')||key.startsWith('art/')&&key!=='art/props'&&key!=='art/pasture')?'.jpg':'.png');
-    if(!frames.has(file))frames.set(file,new Promise((ok,fail)=>{
+    const file='raw/'+key+((key.endsWith('/meadow')||key.startsWith('art/')&&key!=='art/props'&&key!=='art/pasture'&&!key.startsWith('art/element-'))?'.jpg':'.png');
+    const cached=frames.get(file);
+    if(cached){
+      return cached.then(sf=>{
+        if(sf&&sf.isValid&&sf.texture&&sf.texture.isValid)return sf;
+        frames.delete(file);
+        return loadImage(key);
+      },()=>{
+        frames.delete(file);
+        return loadImage(key);
+      });
+    }
+    const task=new Promise((ok,fail)=>{
       const img=new Image();
       img.onload=()=>{
         const t=new cc.Texture2D();
@@ -42,8 +53,9 @@ function boot(cc,modules,keys){
       };
       img.onerror=()=>fail(Error(file));
       img.src=window.rawImage(file);
-    }));
-    return frames.get(file);
+    });
+    frames.set(file,task);
+    return task;
   };
   Object.defineProperty(raw,'resources',{value:{
     load(key,Type,callback){

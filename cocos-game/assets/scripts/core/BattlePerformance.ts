@@ -54,11 +54,12 @@ export class QualityController {
   reduced=false;
   private time=0;
   private frames=0;
+  private lowFpsStreak=0;
   private recovery=0;
   sample(dt:number,mode='auto'){
     if(mode!=='auto'){
       this.reduced=mode==='low';
-      this.time=this.frames=this.recovery=0;
+      this.time=this.frames=this.lowFpsStreak=this.recovery=0;
       return;
     }
     if(dt<=0||dt>.5)return;
@@ -66,7 +67,12 @@ export class QualityController {
     if(this.time<1)return;
     const fps=this.frames/this.time;
     this.recovery=fps>48?this.recovery+1:0;
-    if(fps<35)this.reduced=true;
+    if(fps<38){
+      this.lowFpsStreak++;
+      if(this.lowFpsStreak>=3)this.reduced=true;
+    }else{
+      this.lowFpsStreak=0;
+    }
     if(this.recovery>=4)this.reduced=false;
     this.time=this.frames=0;
   }
